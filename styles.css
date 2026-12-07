@@ -1279,22 +1279,26 @@ bdi {
 }
 
 .tg-actions {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr auto;
     gap: 10px;
     margin-top: 16px;
 }
 
 .tg-actions .primary-btn {
-    flex: 1 1 160px;
-    width: auto;
-    padding: 0 20px;
+    width: 100%;
+    padding: 0 16px;
 }
 
 .tg-actions .ghost-btn {
-    flex: 0 0 auto;
     height: 50px;
     padding: 0 18px;
+}
+
+@media (max-width: 340px) {
+    .tg-actions {
+        grid-template-columns: 1fr;
+    }
 }
 
 .tg-status {
