@@ -883,16 +883,16 @@
     }
 
     function bindPhoto() {
-        var btn = $('photoBtn');
         var input = $('photoInput');
-        if (!btn || !input) return;
-        btn.addEventListener('click', function () {
-            input.value = '';
-            input.click();
-        });
+        if (!input) return;
+        /* الزرار بقى <label> فـ iOS بيفتح الكاميرا بنفسه من غير ما نعتمد على input.click */
         input.addEventListener('change', function () {
             var file = input.files && input.files[0];
             if (file) readReceipt(file);
+            /* نصفّر الخانة عشان لو اختار نفس الصورة تاني أو إلغى، تشتغل عادي */
+            setTimeout(function () {
+                try { input.value = ''; } catch (error) { /* مش مشكلة */ }
+            }, 500);
         });
     }
 
@@ -1527,8 +1527,23 @@
     function registerServiceWorker() {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol === 'file:') return;
+        var hadController = !!navigator.serviceWorker.controller;
+
+        /* أول ما نسخة جديدة تاخد التحكم: نعمل reload مرة واحدة عشان الصفحة تشتغل بالكود الجديد */
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadController) return;
+            hadController = false;
+            location.reload();
+        });
+
         window.addEventListener('load', function () {
-            navigator.serviceWorker.register('./sw.js').catch(function () {
+            navigator.serviceWorker.register('./sw.js').then(function (registration) {
+                /* نشوف لو في تحديث كل ما التطبيق يرجع للشاشة */
+                registration.update().catch(function () {});
+                document.addEventListener('visibilitychange', function () {
+                    if (document.visibilityState === 'visible') registration.update().catch(function () {});
+                });
+            }).catch(function () {
                 /* التثبيت مش هيشتغل، بس التطبيق نفسه شغال */
             });
         });

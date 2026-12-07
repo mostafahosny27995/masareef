@@ -1319,6 +1319,7 @@ bdi {
 /* ---------------- صورة الفاتورة ---------------- */
 
 .photo-btn {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1342,6 +1343,20 @@ bdi {
 
 .photo-btn:active {
     transform: scale(0.99);
+}
+
+/* الخانة مخفية بصريًا بس لسه بتتلمس عادي — iOS بيفتح الكاميرا من الليبل نفسه */
+.photo-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    opacity: 0;
 }
 
 .photo-status {
