@@ -3,7 +3,7 @@
    يخلي التطبيق يفتح من الشاشة الرئيسية حتى من غير نت.
    ========================================================= */
 
-var VERSION = 'masareef-v6';
+var VERSION = 'masareef-v7';
 var SHELL = [
     './',
     './index.html',
@@ -30,7 +30,15 @@ var SHELL = [
 self.addEventListener('install', function (event) {
     event.waitUntil(
         caches.open(VERSION).then(function (cache) {
-            return cache.addAll(SHELL);
+            /* cache: 'reload' عشان نتخطى كاش المتصفح وناخد أحدث نسخة من الملفات */
+            return Promise.all(SHELL.map(function (path) {
+                return fetch(new Request(path, { cache: 'reload' })).then(function (response) {
+                    if (!response || !response.ok) return null;
+                    return cache.put(path, response);
+                }).catch(function () {
+                    return null;
+                });
+            }));
         }).then(function () {
             return self.skipWaiting();
         })
