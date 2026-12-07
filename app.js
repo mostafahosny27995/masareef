@@ -487,10 +487,10 @@
 
     /* ---------------- items ---------------- */
 
-    function addItem(data) {
+    function buildRecord(data) {
         var day = data.day || P.todayISO();
         var month = day.slice(0, 7);
-        var record = {
+        return {
             id: uid(),
             month: month,
             name: String(data.name || '').trim() || 'مصروف',
@@ -502,10 +502,14 @@
             ts: Date.now(),
             source: data.source || ''
         };
+    }
+
+    function addItem(data) {
+        var record = buildRecord(data);
         store.items.unshift(record);
         save();
-        if (month !== view.month) {
-            view.month = month;
+        if (record.month !== view.month) {
+            view.month = record.month;
             saveMonth();
         }
         renderAll();
@@ -909,15 +913,19 @@
         }
     }
 
+    function writeSeen(list) {
+        try {
+            localStorage.setItem(SMS_SEEN_KEY, JSON.stringify(list.slice(0, 300)));
+        } catch (error) {
+            /* التخزين مقفول، مفيش حاجة نعملها */
+        }
+    }
+
     function rememberSeen(sig) {
         var list = readSeen();
         if (list.indexOf(sig) !== -1) return;
         list.unshift(sig);
-        try {
-            localStorage.setItem(SMS_SEEN_KEY, JSON.stringify(list.slice(0, 60)));
-        } catch (error) {
-            /* التخزين مقفول، مفيش حاجة نعملها */
-        }
+        writeSeen(list);
     }
 
     /* بصمة النص: نفس الرسالة ما تتسجلش مرتين */
@@ -930,13 +938,13 @@
         return 's' + hash.toString(36) + '-' + clean.length;
     }
 
-    function hashPayload() {
+    function hashParam(name) {
         var hash = String(location.hash || '');
-        if (hash.indexOf('sms=') === -1) return '';
+        if (!hash || hash.indexOf(name + '=') === -1) return '';
         var parts = hash.replace(/^#/, '').split('&');
         for (var i = 0; i < parts.length; i++) {
-            if (parts[i].indexOf('sms=') === 0) {
-                var value = parts[i].slice(4);
+            if (parts[i].indexOf(name + '=') === 0) {
+                var value = parts[i].slice(name.length + 1);
                 try {
                     return decodeURIComponent(value.replace(/\+/g, ' '));
                 } catch (error) {
@@ -945,6 +953,10 @@
             }
         }
         return '';
+    }
+
+    function hashPayload() {
+        return hashParam('sms');
     }
 
     function clearHash() {
@@ -958,7 +970,7 @@
 
     var bannerTimer = null;
 
-    function showBanner(text, undoId) {
+    function showBanner(text, undo) {
         var old = document.getElementById('smsBanner');
         if (old && old.parentNode) old.parentNode.removeChild(old);
 
@@ -975,17 +987,18 @@
         label.style.cssText = 'flex:1;';
         banner.appendChild(label);
 
-        if (undoId) {
-            var undo = document.createElement('button');
-            undo.type = 'button';
-            undo.textContent = 'تراجع';
-            undo.style.cssText = 'background:#c9a24d;color:#241c19;border:0;border-radius:999px;padding:8px 14px;' +
+        var undoIds = undo ? (Array.isArray(undo) ? undo.filter(Boolean) : [undo]) : [];
+        if (undoIds.length) {
+            var undoBtn = document.createElement('button');
+            undoBtn.type = 'button';
+            undoBtn.textContent = 'تراجع';
+            undoBtn.style.cssText = 'background:#c9a24d;color:#241c19;border:0;border-radius:999px;padding:8px 14px;' +
                 'font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;';
-            undo.addEventListener('click', function () {
-                undoItem(undoId);
+            undoBtn.addEventListener('click', function () {
+                undoItems(undoIds);
                 if (banner.parentNode) banner.parentNode.removeChild(banner);
             });
-            banner.appendChild(undo);
+            banner.appendChild(undoBtn);
         }
 
         document.body.appendChild(banner);
@@ -995,14 +1008,93 @@
         }, 12000);
     }
 
-    function undoItem(id) {
+    function undoItems(ids) {
+        if (!ids || !ids.length) return;
         var before = store.items.length;
-        store.items = store.items.filter(function (item) { return item.id !== id; });
+        store.items = store.items.filter(function (item) { return ids.indexOf(item.id) === -1; });
         if (store.items.length !== before) {
             save();
             renderAll();
-            toast('اتشال');
+            toast(before - store.items.length > 1 ? 'اتشالوا ' + (before - store.items.length) : 'اتشال');
         }
+    }
+
+    function undoItem(id) {
+        undoItems([id]);
+    }
+
+    /* ---------------- استيراد دفعة مصاريف ---------------- */
+
+    var CATEGORY_KEYS = {};
+    CATEGORIES.forEach(function (category) { CATEGORY_KEYS[category.key] = true; });
+
+    function entryKey(name, amount, day) {
+        return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase() + '|' + round2(Number(amount) || 0) + '|' + (day || '');
+    }
+
+    function handleImportHash() {
+        var payload = hashParam('import');
+        if (!payload) return false;
+        clearHash();
+
+        var list = null;
+        try {
+            list = JSON.parse(payload);
+        } catch (error) {
+            list = null;
+        }
+        if (!Array.isArray(list) || !list.length) {
+            showBanner('ملف الاستيراد مش مفهوم، مفيش حاجة اتضافت.', null);
+            return true;
+        }
+
+        var seen = readSeen();
+        var existing = {};
+        store.items.forEach(function (item) {
+            existing[entryKey(item.name, item.amount, item.day)] = true;
+        });
+
+        var added = [];
+        var skipped = 0;
+
+        list.forEach(function (raw) {
+            if (!raw || typeof raw !== 'object') { skipped++; return; }
+            var title = String(raw.title || raw.name || '').replace(/\s+/g, ' ').trim();
+            var amount = Number(raw.amount);
+            if (!title || !isFinite(amount) || amount <= 0) { skipped++; return; }
+            var day = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.day || '')) ? String(raw.day) : P.todayISO();
+            var cat = CATEGORY_KEYS[raw.cat] ? raw.cat : 'other';
+            var fixed = raw.fixed === true || raw.fixed === 1 || raw.fixed === '1';
+            var key = entryKey(title, amount, day);
+            var sig = 'i' + smsSignature('import|' + title + '|' + amount + '|' + day);
+            if (existing[key] || seen.indexOf(sig) !== -1) { skipped++; return; }
+            var record = buildRecord({ name: title, amount: amount, cat: cat, fixed: fixed, day: day, source: 'import' });
+            store.items.unshift(record);
+            existing[key] = true;
+            seen.unshift(sig);
+            added.push(record);
+        });
+
+        if (added.length) {
+            writeSeen(seen);
+            save();
+            view.month = added[0].month;
+            saveMonth();
+            renderAll();
+        }
+
+        var message;
+        if (added.length === 1) message = 'اتضاف مصروف واحد من الاستيراد';
+        else if (added.length) message = 'اتضاف ' + added.length + ' مصاريف من الاستيراد';
+        else message = 'مفيش حاجة اتضافت';
+        if (skipped) message += added.length ? '، و' + skipped + ' كانوا مكررين' : '، كله مكرر أو مش مفهوم';
+        showBanner(message, added.length ? added.map(function (item) { return item.id; }) : null);
+        return true;
+    }
+
+    function handleHash() {
+        if (handleImportHash()) return;
+        handleSmsHash();
     }
 
     function handleSmsHash() {
@@ -1130,8 +1222,8 @@
         renderAll();
         registerServiceWorker();
 
-        handleSmsHash();
-        window.addEventListener('hashchange', handleSmsHash);
+        handleHash();
+        window.addEventListener('hashchange', handleHash);
 
         var params = new URLSearchParams(location.search);
         if (params.get('demo') === 'voice') {
