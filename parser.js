@@ -290,8 +290,8 @@
     function bankAmount(text) {
         var cut = toLatinDigits(text).split(/(?:المتاح|الرصيد|رصيدك|المتاحه|available)/i)[0];
         var patterns = [
-            /(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
-            /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)/i,
+            /(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)/i,
+            /([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)/i,
             /(?:بمبلغ|بقيمة|مبلغ|بمقدار)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)?\s*([0-9]+(?:[.,][0-9]{1,2})?)/i,
             /(?:خصم|سحب|دفع|شراء)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)?\s*([0-9]+(?:[.,][0-9]{1,2})?)/i
         ];
@@ -338,6 +338,28 @@
         return name.length > 48 ? name.slice(0, 48).trim() : name;
     }
 
+    /* التاجر في رسائل البنك الإنجليزية: اللي بعد " at " لحد النقطة أو "available balance" */
+    function englishMerchant(text) {
+        var match = / at ([^.]{2,90}?)(?=\.|available balance|$)/i.exec(text);
+        if (!match) return '';
+        var raw = match[1].replace(/\s+/g, ' ').trim();
+        if (/^\d{1,2}:\d{2}/.test(raw)) return ''; /* ده وقت مش تاجر */
+        return cleanMerchant(raw);
+    }
+
+    /* تنظيف اسم التاجر: نشيل كود البنك اللي في الأول و EG في الآخر ونظبط الحروف */
+    function cleanMerchant(raw) {
+        var name = String(raw || '').replace(/\s+/g, ' ').trim();
+        name = name.replace(/\s+EG$/i, '');
+        name = name.replace(/^[A-Z0-9]{3,}\s*[-*]\s*/i, '');
+        name = name.replace(/\s+\bEG\b/gi, ' ');
+        name = name.replace(/\s+/g, ' ').replace(/[.,;:]+$/, '').trim();
+        name = name.replace(/[A-Z][A-Z0-9&']{2,}/g, function (word) {
+            return word.charAt(0) + word.slice(1).toLowerCase();
+        });
+        return name.length > 48 ? name.slice(0, 48).trim() : name;
+    }
+
     /* المستلم في التحويل: اللي بعد «إلى» */
     function bankRecipient(text) {
         var match = /(?:الي|الى|إلى)\s+([^\d\n.]{2,40}?)(?=\s*(?:رقم|الساعه|يوم|بتاريخ|بنجاح|في|\.|$))/.exec(text);
@@ -381,6 +403,7 @@
         var latin = toLatinDigits(raw);
         var norm = smsNormalize(latin);
         var upper = latin.toUpperCase();
+        var lower = latin.toLowerCase();
 
         var result = {
             ok: false,
@@ -396,17 +419,18 @@
         };
 
         /* رسالة دخول أو رفض أو تحويل داخل، قبل أي كلام عن المبلغ */
-        if (/(تم الدخول|تسجيل الدخول|دخول علي خدمه|تم تسجيل)/.test(norm)) {
+        if (/(تم الدخول|تسجيل الدخول|دخول علي خدمه|تم تسجيل)/.test(norm) || /(logged in|login attempt|signed in)/.test(lower)) {
             result.kind = 'login';
             result.message = 'رسالة دخول على الخدمة، مش مصروف.';
             return result;
         }
-        if (/(مرفوض|تم الرفض|رفض العمليه|غير كافي|رصيد غير كافي|فشل|لم يتم|تم الغاء)/.test(norm)) {
+        if (/(مرفوض|تم الرفض|رفض العمليه|غير كافي|رصيد غير كافي|فشل|لم يتم|تم الغاء)/.test(norm) || /(declined|failed|insufficient)/.test(lower)) {
             result.kind = 'declined';
             result.message = 'عملية مرفوضة، مش هتتسجل.';
             return result;
         }
-        if (/(تم استلام|استلمت|ايداع|تم ايداع|اضيف|تم اضافه|وارد|تحويل وارد|دخل حسابك|حواله وارده|تم اضافه مبلغ)/.test(norm)) {
+        /* الفلوس الداخلة تتفحص قبل الخصم: رسالة "you have received" فيها كلام كتير مش خصم */
+        if (/(تم استلام|استلمت|ايداع|تم ايداع|اضيف|تم اضافه|وارد|تحويل وارد|دخل حسابك|حواله وارده|تم اضافه مبلغ)/.test(norm) || /(you have received|received a transfer|credited|deposit)/.test(lower)) {
             result.kind = 'incoming';
             result.message = 'فلوس داخلة، مش مصروف.';
             return result;
@@ -415,7 +439,8 @@
         /* مش رسالة بنك؟ نرجع unknown عشان التطبيق يستعمل البارس العادي */
         if (!/(بطاق|المتاح|الرصيد|حسابك|رصيد|EGP|تم خصم|تحويل|مشتريات|دفع|خصم)/.test(latin)) return result;
 
-        var outgoing = /(خصم|سحب|دفع|شراء|مشتريات|تحويل|مدفوع|رسوم|عموله)/.test(norm);
+        var outgoing = /(خصم|سحب|دفع|شراء|مشتريات|تحويل|مدفوع|رسوم|عموله)/.test(norm) ||
+            /(was debited|has been debited|debited|purchase|withdrawn|paid)/.test(lower);
         var amount = bankAmount(latin);
         if (!outgoing || amount === null) {
             result.kind = 'other';
@@ -423,15 +448,19 @@
             return result;
         }
 
-        var merchant = bankMerchant(latin);
+        var merchant = bankMerchant(latin) || englishMerchant(latin);
         var recipient = merchant ? '' : bankRecipient(latin);
-        var title = merchant || (recipient ? 'تحويل إلى ' + recipient : 'مصروف من البنك');
+        var title;
+        if (merchant) title = merchant;
+        else if (recipient) title = 'تحويل إلى ' + recipient;
+        else if (/transfer/i.test(lower)) title = 'تحويل صادر';
+        else title = 'مصروف من البنك';
 
         result.ok = true;
         result.kind = 'outgoing';
         result.amount = Math.round(amount * 100) / 100;
         result.title = title;
-        result.cat = bankCategory(upper, title, cleanForCategory(latin));
+        result.cat = bankCategory(merchant ? merchant.toUpperCase() : upper, title, cleanForCategory(latin));
         result.day = bankDay(latin, base);
         result.merchant = merchant;
         result.message = '';
