@@ -517,8 +517,17 @@
         }
     }
 
-    /* رسالة مقروءة فيها المبلغ والاسم والتصنيف والتاريخ */
+    function tgMonthTotal(month) {
+        var total = 0;
+        store.items.forEach(function (item) {
+            if (item.month === month) total += Number(item.amount) || 0;
+        });
+        return round2(total);
+    }
+
+    /* رسالة مقروءة فيها المبلغ والاسم والتصنيف والتاريخ وإجمالي الشهر */
     function tgText(record) {
+        var month = record.month || String(record.day || '').slice(0, 7);
         var lines = [
             '💸 مصروف جديد',
             'المبلغ: ' + fmt(record.amount) + ' ج.م',
@@ -527,6 +536,10 @@
             'التاريخ: ' + (record.day ? dayLabel(record.day) + ' ' + record.day.slice(0, 4) : '')
         ];
         if (record.fixed) lines.push('النوع: فاتورة أو اشتراك');
+        if (month) {
+            lines.push('');
+            lines.push('إجمالي ' + monthLabel(month) + ': ' + fmt(tgMonthTotal(month)) + ' ج.م');
+        }
         return lines.join('\n');
     }
 
