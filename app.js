@@ -1,0 +1,995 @@
+/* =========================================================
+   مصاريف الشهر — app.js
+   تخزين محلي (localStorage) + إدخال بالصوت + جدول + تقسيم
+   ========================================================= */
+(function () {
+    'use strict';
+
+    var P = window.MasareefParser;
+    var CATEGORIES = P.CATEGORIES;
+
+    var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    var STORE_KEY = 'masareef.v1';
+    var MONTH_KEY = 'masareef.month';
+
+    /* ---------------- helpers ---------------- */
+
+    function $(id) {
+        return document.getElementById(id);
+    }
+
+    function round2(n) {
+        return Math.round(n * 100) / 100;
+    }
+
+    function fmt(n) {
+        return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    }
+
+    function monthKey(date) {
+        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    }
+
+    function shiftMonth(key, delta) {
+        var parts = key.split('-').map(Number);
+        var d = new Date(parts[0], parts[1] - 1 + delta, 1);
+        return monthKey(d);
+    }
+
+    function monthLabel(key) {
+        var parts = key.split('-').map(Number);
+        return MONTHS[parts[1] - 1] + ' ' + parts[0];
+    }
+
+    function dayLabel(iso) {
+        var parts = String(iso || '').split('-').map(Number);
+        if (!parts[1] || !parts[2]) return '';
+        return parts[2] + ' ' + MONTHS[parts[1] - 1];
+    }
+
+    function catMeta(key) {
+        for (var i = 0; i < CATEGORIES.length; i++) {
+            if (CATEGORIES[i].key === key) return CATEGORIES[i];
+        }
+        return CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    function uid() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function countLabel(count) {
+        if (count === 0) return 'مفيش حركات';
+        if (count === 1) return 'حركة واحدة';
+        if (count === 2) return 'حركتين';
+        if (count <= 10) return count + ' حركات';
+        return count + ' حركة';
+    }
+
+    /* ---------------- storage ---------------- */
+
+    var store = { income: {}, items: [] };
+
+    function load() {
+        try {
+            var raw = localStorage.getItem(STORE_KEY);
+            if (!raw) return;
+            var data = JSON.parse(raw);
+            if (!data || typeof data !== 'object') return;
+            store.income = data.income && typeof data.income === 'object' ? data.income : {};
+            store.items = Array.isArray(data.items) ? data.items.filter(function (item) {
+                return item && typeof item.name === 'string' && isFinite(Number(item.amount));
+            }) : [];
+        } catch (error) {
+            /* تخزين مقفول أو بيانات بايظة: نبدأ فاضي */
+        }
+    }
+
+    function save() {
+        try {
+            localStorage.setItem(STORE_KEY, JSON.stringify({ income: store.income, items: store.items }));
+            return true;
+        } catch (error) {
+            toast('مش قادر أحفظ على الجهاز ده. يمكن التخزين مقفول في المتصفح.');
+            return false;
+        }
+    }
+
+    function saveMonth() {
+        try {
+            localStorage.setItem(MONTH_KEY, view.month);
+        } catch (error) {
+            /* مش مشكلة */
+        }
+    }
+
+    /* ---------------- view state ---------------- */
+
+    var todayKey = monthKey(new Date());
+
+    var view = {
+        month: todayKey,
+        filter: 'all',
+        fixed: false,
+        cat: 'food',
+        confirmId: null,
+        confirmTimer: null
+    };
+
+    function loadMonth() {
+        try {
+            var saved = localStorage.getItem(MONTH_KEY);
+            if (saved && /^\d{4}-\d{2}$/.test(saved)) view.month = saved;
+        } catch (error) {
+            /* ignore */
+        }
+    }
+
+    /* ---------------- derived ---------------- */
+
+    function monthItems() {
+        return store.items.filter(function (item) {
+            return item.month === view.month;
+        });
+    }
+
+    function visibleItems() {
+        var items = monthItems();
+        if (view.filter === 'fixed') items = items.filter(function (i) { return i.fixed; });
+        if (view.filter === 'daily') items = items.filter(function (i) { return !i.fixed; });
+        return items.slice().sort(function (a, b) {
+            if (a.day === b.day) return (b.ts || 0) - (a.ts || 0);
+            return a.day < b.day ? 1 : -1;
+        });
+    }
+
+    function totals() {
+        var items = monthItems();
+        var total = 0;
+        var fixedTotal = 0;
+        var dailyTotal = 0;
+        var paidCount = 0;
+        var fixedCount = 0;
+        items.forEach(function (item) {
+            var amount = Number(item.amount) || 0;
+            total += amount;
+            if (item.fixed) {
+                fixedTotal += amount;
+                fixedCount++;
+                if (item.paid) paidCount++;
+            } else {
+                dailyTotal += amount;
+            }
+        });
+        var income = Number(store.income[view.month]) || 0;
+        return {
+            items: items,
+            total: round2(total),
+            fixedTotal: round2(fixedTotal),
+            dailyTotal: round2(dailyTotal),
+            fixedCount: fixedCount,
+            paidCount: paidCount,
+            income: income,
+            remaining: round2(income - total),
+            percent: income > 0 ? Math.round((total / income) * 100) : 0,
+            share: income > 0 ? Math.min(1, total / income) : 0,
+            over: income > 0 && total > income
+        };
+    }
+
+    /* ---------------- render ---------------- */
+
+    function renderMonthBar() {
+        $('monthLabel').textContent = monthLabel(view.month);
+        $('monthHint').textContent = view.month === todayKey ? 'الشهر الحالي' : 'شهر تاني';
+        $('resetMonth').hidden = view.month === todayKey;
+        $('nextMonth').disabled = false;
+    }
+
+    function renderSummary() {
+        var t = totals();
+        $('heroTotal').textContent = fmt(t.total);
+        $('statCount').textContent = String(t.items.length);
+        $('statIncome').textContent = t.income > 0 ? fmt(t.income) : '—';
+
+        var left = $('statLeft');
+        left.textContent = t.income > 0 ? fmt(t.remaining) : '—';
+        left.className = 'stat-value' + (t.income > 0 ? (t.remaining < 0 ? ' is-negative' : ' is-positive') : '');
+
+        var pill = $('heroPill');
+        if (t.income > 0) {
+            pill.textContent = 'صرفت ' + t.percent + '% من دخلك';
+            pill.className = 'hero-pill' + (t.over ? ' is-over' : '');
+        } else {
+            pill.textContent = t.total > 0 ? 'من غير دخل مسجل' : 'لسه';
+            pill.className = 'hero-pill';
+        }
+
+        var fill = $('heroFill');
+        fill.style.width = (t.income > 0 ? t.share * 100 : 0) + '%';
+        fill.className = 'track-fill' + (t.over ? ' is-over' : '');
+        $('heroTrack').setAttribute('aria-label', t.income > 0 ? 'صرفت ' + t.percent + '% من دخلك' : 'مفيش دخل مسجل');
+
+        var note = $('heroNote');
+        if (t.income <= 0) {
+            note.textContent = t.total > 0
+                ? 'سجل دخلك تحت عشان نعرف الباقي معاك كام ونسبة الصرف.'
+                : 'اكتب دخلك تحت عشان نعرف الباقي معاك كام.';
+        } else if (t.over) {
+            note.textContent = 'صرفت أكتر من دخلك بـ ' + fmt(Math.abs(t.remaining)) + ' ج.م.';
+        } else {
+            note.textContent = 'فضل معاك ' + fmt(t.remaining) + ' ج.م من ' + fmt(t.income) + ' ج.م.';
+        }
+    }
+
+    function renderIncome() {
+        var input = $('incomeInput');
+        var value = store.income[view.month];
+        if (document.activeElement !== input) {
+            input.value = value ? String(value) : '';
+        }
+        input.placeholder = '0';
+    }
+
+    function renderUnpaid() {
+        var items = monthItems().filter(function (item) {
+            return item.fixed && !item.paid;
+        });
+        var section = $('unpaidSection');
+        var list = $('unpaidList');
+        section.hidden = items.length === 0;
+        if (!items.length) return;
+
+        var total = items.reduce(function (sum, item) { return sum + (Number(item.amount) || 0); }, 0);
+        $('unpaidTotal').textContent = fmt(round2(total)) + ' ج.م';
+
+        list.textContent = '';
+        items.forEach(function (item) {
+            var row = document.createElement('li');
+            row.className = 'bill-row';
+
+            var main = document.createElement('div');
+            main.className = 'bill-main';
+            var name = document.createElement('span');
+            name.className = 'bill-name';
+            name.textContent = item.name;
+            var meta = document.createElement('span');
+            meta.className = 'bill-meta';
+            meta.textContent = catMeta(item.cat).label + (item.day ? ' · ' + dayLabel(item.day) : '');
+            main.appendChild(name);
+            main.appendChild(meta);
+
+            var side = document.createElement('div');
+            side.className = 'bill-side';
+            var amount = document.createElement('span');
+            amount.className = 'bill-amount';
+            amount.textContent = fmt(item.amount) + ' ج.م';
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'mini-btn';
+            button.setAttribute('data-act', 'paid');
+            button.setAttribute('data-id', item.id);
+            button.textContent = 'علّم كمدفوع';
+            side.appendChild(amount);
+            side.appendChild(button);
+
+            row.appendChild(main);
+            row.appendChild(side);
+            list.appendChild(row);
+        });
+    }
+
+    function makeCell(className, role) {
+        var cell = document.createElement('div');
+        cell.className = 'td ' + className;
+        if (role) cell.setAttribute('role', role);
+        return cell;
+    }
+
+    function renderTable() {
+        var wrap = $('tableWrap');
+        var items = visibleItems();
+        var empty = $('tableEmpty');
+        wrap.textContent = '';
+
+        if (!items.length) {
+            empty.hidden = false;
+            var total = monthItems().length;
+            if (total === 0) empty.textContent = 'لسه مفيش حاجة الشهر ده. اضغط المايك وقول مصروفك، أو اكتبه من الفورم.';
+            else if (view.filter === 'fixed') empty.textContent = 'مفيش فواتير أو اشتراكات الشهر ده.';
+            else empty.textContent = 'مفيش مصاريف يومية الشهر ده.';
+            return;
+        }
+        empty.hidden = true;
+
+        var table = document.createElement('div');
+        table.className = 'table';
+        table.setAttribute('role', 'table');
+        table.setAttribute('aria-label', 'جدول مصاريف الشهر');
+
+        var head = document.createElement('div');
+        head.className = 'tr th';
+        head.setAttribute('role', 'row');
+        ['المصروف', 'التصنيف', 'التاريخ', 'المبلغ', 'إجراءات'].forEach(function (label, index) {
+            var cell = makeCell(['td-name', 'td-cat', 'td-date', 'td-amount', 'td-actions'][index], 'columnheader');
+            cell.textContent = label;
+            head.appendChild(cell);
+        });
+        table.appendChild(head);
+
+        items.forEach(function (item) {
+            var row = document.createElement('div');
+            row.className = 'tr';
+            row.setAttribute('role', 'row');
+
+            var nameCell = makeCell('td-name', 'cell');
+            var name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = item.name;
+            var tag = document.createElement('span');
+            tag.className = 'tag' + (item.fixed && item.paid ? ' is-paid' : '');
+            tag.textContent = item.fixed ? (item.paid ? 'فاتورة · اتدفعت' : 'فاتورة') : 'مصروف يومي';
+            nameCell.appendChild(name);
+            nameCell.appendChild(tag);
+
+            var catCell = makeCell('td-cat', 'cell');
+            var cat = document.createElement('span');
+            cat.className = 'cat';
+            var dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.style.background = catMeta(item.cat).color;
+            cat.appendChild(dot);
+            cat.appendChild(document.createTextNode(catMeta(item.cat).label));
+            catCell.appendChild(cat);
+
+            var dateCell = makeCell('td-date', 'cell');
+            dateCell.textContent = item.day ? dayLabel(item.day) : '—';
+
+            var amountCell = makeCell('td-amount', 'cell');
+            var amount = document.createElement('bdi');
+            amount.textContent = fmt(item.amount);
+            amountCell.appendChild(amount);
+            amountCell.appendChild(document.createTextNode(' ج.م'));
+
+            var actions = makeCell('td-actions', 'cell');
+            if (item.fixed) {
+                var paidBtn = document.createElement('button');
+                paidBtn.type = 'button';
+                paidBtn.className = 'mini-btn' + (item.paid ? ' is-paid' : '');
+                paidBtn.setAttribute('data-act', 'paid');
+                paidBtn.setAttribute('data-id', item.id);
+                paidBtn.textContent = item.paid ? 'اتدفعت' : 'علّم كمدفوع';
+                actions.appendChild(paidBtn);
+            }
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'mini-btn' + (view.confirmId === item.id ? ' is-danger' : '');
+            delBtn.setAttribute('data-act', 'del');
+            delBtn.setAttribute('data-id', item.id);
+            delBtn.textContent = view.confirmId === item.id ? 'متأكد؟' : 'امسح';
+            actions.appendChild(delBtn);
+
+            row.appendChild(nameCell);
+            row.appendChild(catCell);
+            row.appendChild(dateCell);
+            row.appendChild(amountCell);
+            row.appendChild(actions);
+            table.appendChild(row);
+        });
+
+        wrap.appendChild(table);
+    }
+
+    function renderBreakdown() {
+        var t = totals();
+        var list = $('breakdown');
+        list.textContent = '';
+        var rows = CATEGORIES.map(function (category) {
+            var sum = 0;
+            t.items.forEach(function (item) {
+                if (item.cat === category.key) sum += Number(item.amount) || 0;
+            });
+            return { key: category.key, label: category.label, color: category.color, total: round2(sum) };
+        }).filter(function (row) {
+            return row.total > 0;
+        }).sort(function (a, b) {
+            return b.total - a.total;
+        });
+
+        $('breakdownEmpty').hidden = rows.length > 0;
+        if (!rows.length) return;
+
+        var biggest = rows[0].total || 1;
+        rows.forEach(function (row) {
+            var item = document.createElement('li');
+
+            var top = document.createElement('div');
+            top.className = 'bd-top';
+
+            var name = document.createElement('span');
+            name.className = 'bd-name';
+            var dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.style.background = row.color;
+            name.appendChild(dot);
+            name.appendChild(document.createTextNode(row.label));
+
+            var value = document.createElement('span');
+            value.className = 'bd-value';
+            var amount = document.createElement('span');
+            amount.textContent = fmt(row.total) + ' ج.م';
+            var pct = document.createElement('span');
+            pct.className = 'bd-pct';
+            pct.textContent = Math.round((row.total / (t.total || 1)) * 100) + '%';
+            value.appendChild(amount);
+            value.appendChild(pct);
+
+            top.appendChild(name);
+            top.appendChild(value);
+
+            var track = document.createElement('div');
+            track.className = 'bd-track';
+            var fill = document.createElement('span');
+            fill.className = 'bd-fill';
+            fill.style.width = Math.max(4, (row.total / biggest) * 100) + '%';
+            fill.style.background = row.color;
+            track.appendChild(fill);
+
+            item.appendChild(top);
+            item.appendChild(track);
+            list.appendChild(item);
+        });
+    }
+
+    function renderChips() {
+        var catChips = $('catChips');
+        catChips.textContent = '';
+        CATEGORIES.forEach(function (category) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'chip' + (view.cat === category.key ? ' is-active' : '');
+            button.textContent = category.label;
+            button.setAttribute('data-cat', category.key);
+            catChips.appendChild(button);
+        });
+
+        Array.prototype.forEach.call($('typeChips').children, function (button) {
+            button.classList.toggle('is-active', (button.getAttribute('data-fixed') === '1') === view.fixed);
+        });
+        Array.prototype.forEach.call($('filters').children, function (button) {
+            button.classList.toggle('is-active', button.getAttribute('data-filter') === view.filter);
+        });
+    }
+
+    function renderAll() {
+        renderMonthBar();
+        renderSummary();
+        renderIncome();
+        renderUnpaid();
+        renderTable();
+        renderBreakdown();
+        renderChips();
+    }
+
+    /* ---------------- toast ---------------- */
+
+    var toastTimer = null;
+
+    function toast(message) {
+        var el = $('toast');
+        el.textContent = message;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+            el.classList.remove('is-visible');
+        }, 2600);
+    }
+
+    /* ---------------- items ---------------- */
+
+    function addItem(data) {
+        var day = data.day || P.todayISO();
+        var month = day.slice(0, 7);
+        var record = {
+            id: uid(),
+            month: month,
+            name: String(data.name || '').trim() || 'مصروف',
+            amount: round2(Number(data.amount) || 0),
+            cat: data.cat || 'other',
+            fixed: !!data.fixed,
+            paid: false,
+            day: day,
+            ts: Date.now(),
+            source: data.source || ''
+        };
+        store.items.unshift(record);
+        save();
+        if (month !== view.month) {
+            view.month = month;
+            saveMonth();
+        }
+        renderAll();
+        toast('اتضاف: ' + record.name + ' ' + fmt(record.amount) + ' ج.م');
+    }
+
+    function togglePaid(id) {
+        store.items.forEach(function (item) {
+            if (item.id === id) item.paid = !item.paid;
+        });
+        save();
+        renderAll();
+    }
+
+    function removeItem(id) {
+        if (view.confirmId !== id) {
+            view.confirmId = id;
+            clearTimeout(view.confirmTimer);
+            view.confirmTimer = setTimeout(function () {
+                view.confirmId = null;
+                renderTable();
+                renderUnpaid();
+            }, 4000);
+            renderTable();
+            renderUnpaid();
+            return;
+        }
+        store.items = store.items.filter(function (item) {
+            return item.id !== id;
+        });
+        view.confirmId = null;
+        clearTimeout(view.confirmTimer);
+        save();
+        renderAll();
+        toast('اتمسح');
+    }
+
+    /* ---------------- voice ---------------- */
+
+    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var recognition = null;
+    var listening = false;
+    var finalText = '';
+    var errored = false;
+
+    function voiceError(message, transcript) {
+        var box = $('voiceError');
+        box.textContent = '';
+        box.hidden = false;
+        box.appendChild(document.createTextNode(message + ' '));
+        if (transcript) {
+            var link = document.createElement('button');
+            link.type = 'button';
+            link.className = 'link-btn';
+            link.textContent = 'افتح الفورم واكتبه بنفسك';
+            link.addEventListener('click', function () {
+                $('nameInput').value = transcript;
+                $('amountInput').focus();
+                box.hidden = true;
+            });
+            box.appendChild(link);
+        }
+    }
+
+    function clearVoiceError() {
+        var box = $('voiceError');
+        box.hidden = true;
+        box.textContent = '';
+    }
+
+    function setListening(on) {
+        listening = on;
+        $('micBtn').classList.toggle('is-listening', on);
+        $('micBtn').setAttribute('aria-label', on ? 'وقف التسجيل' : 'سجّل مصروف بالصوت');
+        $('voiceLive').hidden = !on;
+        if (on) {
+            $('voiceLiveText').textContent = 'بسمعك… قول المصروف.';
+            $('voiceHint').textContent = 'دوس على المايك تاني لو عايز توقف.';
+        } else {
+            $('voiceHint').textContent = 'مثلاً: «صرفت ٣٠٠ بنزين» أو «خمسمية أكل»';
+        }
+    }
+
+    function errorMessageFor(code) {
+        switch (code) {
+            case 'not-allowed':
+            case 'service-not-allowed':
+                return 'المايك مرفوض من المتصفح. من إعدادات الموقع في المتصفح، اسمح باستخدام المايك وجرب تاني.';
+            case 'no-speech':
+                return 'ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.';
+            case 'audio-capture':
+                return 'مفيش مايك متاح على الجهاز ده. اكتب المصروف بنفسك تحت.';
+            case 'network':
+                return 'التعرف على الصوت محتاج إنترنت. اتأكد من الاتصال وجرب تاني.';
+            case 'language-not-supported':
+                return 'التعرف على العربي مش متاح على الجهاز ده. اكتب المصروف بنفسك تحت.';
+            default:
+                return 'حصلت مشكلة في التسجيل. جرب تاني، أو اكتب المصروف بنفسك تحت.';
+        }
+    }
+
+    function startVoice() {
+        if (listening) {
+            if (recognition) {
+                try { recognition.stop(); } catch (error) { /* ignore */ }
+            }
+            return;
+        }
+
+        clearVoiceError();
+
+        if (!window.isSecureContext) {
+            voiceError('الإدخال بالصوت محتاج الموقع يفتح على https. افتح اللينك المباشر للموقع وجرب تاني، أو اكتب المصروف بنفسك.');
+            return;
+        }
+        if (!SpeechRecognition) {
+            voiceError('المتصفح ده مش بيدعم الإدخال بالصوت. جرّب Chrome على أندرويد أو Safari على iPhone، أو اكتب المصروف بنفسك تحت.');
+            return;
+        }
+
+        finalText = '';
+        errored = false;
+        try {
+            recognition = new SpeechRecognition();
+        } catch (error) {
+            voiceError('مش قادر أشغل المايك على المتصفح ده. اكتب المصروف بنفسك تحت.');
+            return;
+        }
+
+        recognition.lang = 'ar-EG';
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = function () {
+            setListening(true);
+        };
+
+        recognition.onresult = function (event) {
+            var interim = '';
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+                var result = event.results[i];
+                if (result.isFinal) {
+                    finalText += result[0].transcript;
+                } else {
+                    interim += result[0].transcript;
+                }
+            }
+            if (interim) $('voiceLiveText').textContent = '«' + interim.trim() + '»';
+            else if (finalText) $('voiceLiveText').textContent = '«' + finalText.trim() + '»';
+        };
+
+        recognition.onerror = function (event) {
+            errored = true;
+            if (event.error === 'aborted') return;
+            setListening(false);
+            voiceError(errorMessageFor(event.error));
+        };
+
+        recognition.onend = function () {
+            setListening(false);
+            var text = finalText.trim();
+            finalText = '';
+            if (errored || !text) return;
+            handleTranscript(text);
+        };
+
+        try {
+            recognition.start();
+        } catch (error) {
+            setListening(false);
+            voiceError('المايك مشغول أو مش متاح دلوقتي. جرب تاني بعد لحظة.');
+        }
+    }
+
+    function handleTranscript(text) {
+        var parsed = P.parseExpense(text, { today: P.todayISO() });
+        if (parsed.ok) {
+            openSheet(parsed);
+            return;
+        }
+        voiceError('سمعت «' + text + '» بس مالقيتش مبلغ فيها. قول مثلًا: «صرفت ٣٠٠ بنزين».', text);
+    }
+
+    /* ---------------- sheet ---------------- */
+
+    var sheetState = null;
+
+    function openSheet(parsed) {
+        sheetState = {
+            amount: parsed.amount,
+            name: parsed.title,
+            cat: parsed.cat,
+            fixed: parsed.fixed,
+            day: parsed.day,
+            transcript: parsed.transcript
+        };
+        $('sheetHeard').textContent = '«' + parsed.transcript + '»';
+        $('sheetAmount').value = String(parsed.amount);
+        $('sheetName').value = parsed.title;
+        $('sheetDay').textContent = 'التاريخ: ' + dayLabel(parsed.day) + (parsed.fixed ? ' · هيتحسب ضمن الفواتير والاشتراكات' : '');
+        renderSheetChips();
+        $('sheet').hidden = false;
+        document.body.style.overflow = 'hidden';
+        setTimeout(function () {
+            $('sheetAmount').focus();
+        }, 60);
+    }
+
+    function renderSheetChips() {
+        var cats = $('sheetCats');
+        cats.textContent = '';
+        CATEGORIES.forEach(function (category) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'chip' + (sheetState.cat === category.key ? ' is-active' : '');
+            button.textContent = category.label;
+            button.addEventListener('click', function () {
+                sheetState.cat = category.key;
+                renderSheetChips();
+            });
+            cats.appendChild(button);
+        });
+        Array.prototype.forEach.call($('sheetType').children, function (button) {
+            button.classList.toggle('is-active', (button.getAttribute('data-fixed') === '1') === sheetState.fixed);
+        });
+    }
+
+    function closeSheet() {
+        $('sheet').hidden = true;
+        sheetState = null;
+        document.body.style.overflow = '';
+    }
+
+    function saveSheet() {
+        if (!sheetState) return;
+        var amount = P.parseAmountText($('sheetAmount').value);
+        var name = $('sheetName').value.trim();
+        if (amount === null || amount <= 0) {
+            toast('اكتب مبلغ صحيح أكبر من صفر.');
+            $('sheetAmount').focus();
+            return;
+        }
+        if (!name) {
+            toast('اكتب اسم للمصروف.');
+            $('sheetName').focus();
+            return;
+        }
+        addItem({
+            name: name,
+            amount: amount,
+            cat: sheetState.cat,
+            fixed: sheetState.fixed,
+            day: sheetState.day,
+            source: 'voice'
+        });
+        closeSheet();
+    }
+
+    /* ---------------- events ---------------- */
+
+    function bind() {
+        $('prevMonth').addEventListener('click', function () {
+            view.month = shiftMonth(view.month, -1);
+            view.confirmId = null;
+            saveMonth();
+            renderAll();
+        });
+
+        $('nextMonth').addEventListener('click', function () {
+            view.month = shiftMonth(view.month, 1);
+            view.confirmId = null;
+            saveMonth();
+            renderAll();
+        });
+
+        $('resetMonth').addEventListener('click', function () {
+            view.month = todayKey;
+            saveMonth();
+            renderAll();
+        });
+
+        $('incomeInput').addEventListener('change', function () {
+            var value = P.parseAmountText(this.value);
+            if (this.value.trim() && (value === null || value < 0)) {
+                toast('الدخل لازم يكون رقم.');
+                renderIncome();
+                return;
+            }
+            store.income[view.month] = value ? round2(value) : 0;
+            save();
+            renderAll();
+        });
+
+        $('incomeInput').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                this.blur();
+            }
+        });
+
+        $('typeChips').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-fixed]');
+            if (!button) return;
+            view.fixed = button.getAttribute('data-fixed') === '1';
+            renderChips();
+        });
+
+        $('catChips').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-cat]');
+            if (!button) return;
+            view.cat = button.getAttribute('data-cat');
+            renderChips();
+        });
+
+        $('filters').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-filter]');
+            if (!button) return;
+            view.filter = button.getAttribute('data-filter');
+            renderChips();
+            renderTable();
+        });
+
+        $('addForm').addEventListener('submit', function (event) {
+            event.preventDefault();
+            var name = $('nameInput').value.trim();
+            var amount = P.parseAmountText($('amountInput').value);
+            var error = $('formError');
+            error.hidden = true;
+
+            if (!name) {
+                error.textContent = 'اكتب اسم المصروف الأول.';
+                error.hidden = false;
+                $('nameInput').focus();
+                return;
+            }
+            if (amount === null || amount <= 0) {
+                error.textContent = 'اكتب مبلغ صحيح أكبر من صفر.';
+                error.hidden = false;
+                $('amountInput').focus();
+                return;
+            }
+            var day = view.month === todayKey ? P.todayISO() : view.month + '-01';
+            addItem({ name: name, amount: amount, cat: view.cat, fixed: view.fixed, day: day });
+            $('nameInput').value = '';
+            $('amountInput').value = '';
+            $('nameInput').focus();
+        });
+
+        $('tableWrap').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-act]');
+            if (!button) return;
+            var id = button.getAttribute('data-id');
+            if (button.getAttribute('data-act') === 'paid') togglePaid(id);
+            else removeItem(id);
+        });
+
+        $('unpaidList').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-act="paid"]');
+            if (!button) return;
+            togglePaid(button.getAttribute('data-id'));
+        });
+
+        $('micBtn').addEventListener('click', startVoice);
+
+        $('sheetClose').addEventListener('click', closeSheet);
+        $('sheetCancel').addEventListener('click', closeSheet);
+        $('sheetSave').addEventListener('click', saveSheet);
+        $('sheet').addEventListener('click', function (event) {
+            if (event.target.getAttribute('data-close')) closeSheet();
+        });
+        $('sheetType').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-fixed]');
+            if (!button || !sheetState) return;
+            sheetState.fixed = button.getAttribute('data-fixed') === '1';
+            renderSheetChips();
+        });
+        $('sheetAmount').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                saveSheet();
+            }
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !$('sheet').hidden) closeSheet();
+        });
+    }
+
+    /* ---------------- PWA ---------------- */
+
+    function registerServiceWorker() {
+        if (!('serviceWorker' in navigator)) return;
+        if (location.protocol === 'file:') return;
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('./sw.js').catch(function () {
+                /* التثبيت مش هيشتغل، بس التطبيق نفسه شغال */
+            });
+        });
+    }
+
+    var installPrompt = null;
+
+    function bindInstall() {
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            installPrompt = event;
+            $('installBtn').hidden = false;
+        });
+        $('installBtn').addEventListener('click', function () {
+            if (!installPrompt) return;
+            installPrompt.prompt();
+            installPrompt = null;
+            $('installBtn').hidden = true;
+        });
+        window.addEventListener('appinstalled', function () {
+            $('installBtn').hidden = true;
+            toast('اتثبت على الشاشة الرئيسية');
+        });
+
+        /* سفاري على آيفون مش بيطلع تنبيه تثبيت، فبنقول الطريقة */
+        var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        var standalone = window.navigator.standalone === true;
+        if (isIOS && !standalone) {
+            $('installBtn').hidden = false;
+            $('installBtn').addEventListener('click', function () {
+                toast('من زر المشاركة تحت: «إضافة إلى الشاشة الرئيسية»');
+            });
+        }
+    }
+
+    /* ---------------- demo data (للمراجعة البصرية بس) ---------------- */
+
+    function maybeSeedDemo() {
+        var params = new URLSearchParams(location.search);
+        if (!params.has('demo')) return;
+        if (store.items.length) return;
+        var seed = [
+            ['إيجار الشقة', 4500, 'rent', true, true, '2026-12-01'],
+            ['نت البيت', 350, 'bills', true, true, '2026-12-02'],
+            ['كهربا', 420, 'bills', true, false, '2026-12-03'],
+            ['نتفليكس', 180, 'subs', true, false, '2026-12-03'],
+            ['سوبر ماركت', 1240, 'food', false, false, '2026-12-04'],
+            ['بنزين', 600, 'transport', false, false, '2026-12-05'],
+            ['دوا من الصيدلية', 180, 'health', false, false, '2026-12-05'],
+            ['قميص', 750, 'shopping', false, false, '2026-12-06'],
+            ['قهوة مع أصحابي', 95, 'food', false, false, '2026-12-06'],
+            ['أوبر', 75, 'transport', false, false, '2026-12-07']
+        ];
+        store.income['2026-12'] = 15000;
+        seed.forEach(function (row, index) {
+            store.items.push({
+                id: 'demo' + index,
+                month: '2026-12',
+                name: row[0],
+                amount: row[1],
+                cat: row[2],
+                fixed: row[3],
+                paid: row[4],
+                day: row[5],
+                ts: 1000 - index,
+                source: ''
+            });
+        });
+        save();
+        view.month = '2026-12';
+    }
+
+    /* ---------------- boot ---------------- */
+
+    function boot() {
+        load();
+        loadMonth();
+        maybeSeedDemo();
+        bind();
+        bindInstall();
+        renderAll();
+        registerServiceWorker();
+
+        var params = new URLSearchParams(location.search);
+        if (params.get('demo') === 'voice') {
+            openSheet(P.parseExpense('صرفت ٣٠٠ بنزين', { today: '2026-12-07' }));
+        }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+})();

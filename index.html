@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مصاريف الشهر</title>
+<meta name="description" content="سجّل مصاريفك بالصوت أو بالكتابة، وتابع دخلك وفواتيرك وتقسيم فلوسك على التصنيفات.">
+<meta name="theme-color" content="#241c19">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/favicon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="مصاريف">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/plex-600-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./fonts.css">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="page">
+
+    <header class="topbar">
+        <div class="brand">
+            <img class="brand-mark" src="./icons/favicon-64.png" width="40" height="40" alt="">
+            <div class="brand-copy">
+                <p class="brand-name">مصاريف</p>
+                <p class="brand-tag">كل جنيه بيطلع منك في مكان واحد</p>
+            </div>
+        </div>
+        <button id="installBtn" class="ghost-btn install-btn" type="button" hidden>ثبّت التطبيق</button>
+    </header>
+
+    <div class="layout">
+        <div class="col col-main">
+
+    <div class="monthbar">
+        <button id="prevMonth" class="round-btn" type="button" aria-label="الشهر اللي فات">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="monthbar-center">
+            <span id="monthLabel" class="month-label">ديسمبر 2026</span>
+            <span id="monthHint" class="month-hint">الشهر الحالي</span>
+        </div>
+        <button id="nextMonth" class="round-btn" type="button" aria-label="الشهر الجاي">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+    </div>
+    <button id="resetMonth" class="text-btn" type="button" hidden>ارجع للشهر الحالي</button>
+
+            <section class="hero" aria-label="ملخص الشهر">
+                <div class="hero-head">
+                    <div class="hero-headline">
+                        <p class="hero-label">إجمالي اللي خرج فعلًا</p>
+                        <p class="hero-total"><bdi id="heroTotal">0</bdi><span class="hero-cur">ج.م</span></p>
+                    </div>
+                    <span id="heroPill" class="hero-pill">لسه</span>
+                </div>
+
+                <div id="heroTrack" class="track" role="img" aria-label="نسبة المصروف من الدخل">
+                    <span id="heroFill" class="track-fill"></span>
+                </div>
+
+                <div class="stats">
+                    <div class="stat">
+                        <span class="stat-label">الدخل</span>
+                        <span id="statIncome" class="stat-value">—</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">الباقي</span>
+                        <span id="statLeft" class="stat-value">—</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">عدد الحركات</span>
+                        <span id="statCount" class="stat-value">0</span>
+                    </div>
+                </div>
+
+                <p id="heroNote" class="hero-note">اكتب دخلك تحت عشان نعرف الباقي معاك كام.</p>
+            </section>
+
+            <section class="card income-card" aria-label="الدخل">
+                <div class="income-copy">
+                    <p class="card-eyebrow">الدخل</p>
+                    <p class="card-sub">بيستخدم بس لحساب الباقي والنسبة.</p>
+                </div>
+                <div class="income-field">
+                    <input id="incomeInput" class="amount-input" dir="ltr" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="دخلك في الشهر ده بالجنيه">
+                    <span class="unit">ج.م</span>
+                </div>
+            </section>
+
+            <section id="unpaidSection" class="card bills-card" aria-label="فواتير لسه متدفعتش" hidden>
+                <div class="card-head">
+                    <div>
+                        <p class="card-eyebrow">مستنية الدفع</p>
+                        <h2 class="card-title">فواتير لسه متدفعتش</h2>
+                    </div>
+                    <span id="unpaidTotal" class="pill-amount">0 ج.م</span>
+                </div>
+                <ul id="unpaidList" class="bill-list"></ul>
+            </section>
+
+            <section class="card voice-card" aria-label="تسجيل مصروف بالصوت">
+                <div class="voice-top">
+                    <button id="micBtn" class="mic-btn" type="button" aria-label="سجّل مصروف بالصوت">
+                        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                            <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
+                            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            <path d="M12 18v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        </svg>
+                    </button>
+                    <div class="voice-copy">
+                        <p class="voice-title">قول المصروف بصوتك</p>
+                        <p id="voiceHint" class="voice-sub">مثلاً: «صرفت ٣٠٠ بنزين» أو «خمسمية أكل»</p>
+                    </div>
+                </div>
+
+                <div id="voiceLive" class="voice-live" hidden>
+                    <span class="live-dot" aria-hidden="true"></span>
+                    <span id="voiceLiveText" class="live-text">بسمعك…</span>
+                </div>
+
+                <p id="voiceError" class="voice-error" role="alert" hidden></p>
+
+                <div class="divider"><span>أو اكتبه بنفسك</span></div>
+
+                <form id="addForm" class="form" autocomplete="off">
+                    <div class="form-row">
+                        <label class="field">
+                            <span class="field-label">اسم المصروف</span>
+                            <input id="nameInput" class="text-input" type="text" placeholder="مثلاً: سوبر ماركت" required>
+                        </label>
+                        <label class="field">
+                            <span class="field-label">المبلغ (جنيه)</span>
+                            <input id="amountInput" class="text-input amount-input" type="text" dir="ltr" inputmode="decimal" placeholder="0" required>
+                        </label>
+                    </div>
+
+                    <p class="field-label">النوع</p>
+                    <div id="typeChips" class="chips" role="group" aria-label="نوع المصروف">
+                        <button class="chip is-active" type="button" data-fixed="0">مصروف يومي</button>
+                        <button class="chip" type="button" data-fixed="1">فاتورة أو اشتراك</button>
+                    </div>
+
+                    <p class="field-label">التصنيف</p>
+                    <div id="catChips" class="chips" role="group" aria-label="تصنيف المصروف"></div>
+
+                    <div class="form-actions">
+                        <button class="primary-btn" type="submit">ضيف المصروف</button>
+                    </div>
+                    <p id="formError" class="form-error" role="status" hidden></p>
+                </form>
+            </section>
+        </div>
+
+        <div class="col col-side">
+            <section class="card table-card" aria-label="جدول المصاريف">
+                <div class="card-head card-head-table">
+                    <div>
+                        <p class="card-eyebrow">حركات الشهر</p>
+                        <h2 class="card-title">الجدول</h2>
+                    </div>
+                    <div id="filters" class="chips chips-filters" role="group" aria-label="فلترة الجدول">
+                        <button class="chip is-active" type="button" data-filter="all">الكل</button>
+                        <button class="chip" type="button" data-filter="fixed">فواتير</button>
+                        <button class="chip" type="button" data-filter="daily">يومي</button>
+                    </div>
+                </div>
+                <div id="tableWrap" class="table-wrap"></div>
+                <p id="tableEmpty" class="empty" hidden></p>
+            </section>
+
+            <section class="card split-card" aria-label="التقسيم بالتصنيف">
+                <div class="card-head">
+                    <div>
+                        <p class="card-eyebrow">فلوسك رايحة فين</p>
+                        <h2 class="card-title">التقسيم بالتصنيف</h2>
+                    </div>
+                </div>
+                <ul id="breakdown" class="breakdown"></ul>
+                <p id="breakdownEmpty" class="empty" hidden>أول ما تضيف مصروف، هتشوف هنا تقسيم فلوسك على التصنيفات.</p>
+            </section>
+
+            <p class="foot">
+                الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي ومفيش حاجة بتتبعت لأي حد.
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- شيت تأكيد اللي اتسمع -->
+<div id="sheet" class="sheet" hidden>
+    <div class="sheet-backdrop" data-close="1"></div>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+        <div class="sheet-head">
+            <div>
+                <p class="card-eyebrow">فهمت كده</p>
+                <h2 id="sheetTitle" class="sheet-title">راجع قبل الحفظ</h2>
+            </div>
+            <button id="sheetClose" class="round-btn" type="button" aria-label="إلغاء">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            </button>
+        </div>
+
+        <p id="sheetHeard" class="heard"></p>
+
+        <div class="sheet-amount">
+            <input id="sheetAmount" class="amount-input sheet-amount-input" dir="ltr" inputmode="decimal" aria-label="المبلغ">
+            <span class="unit">ج.م</span>
+        </div>
+
+        <label class="field">
+            <span class="field-label">اسم المصروف</span>
+            <input id="sheetName" class="text-input" type="text">
+        </label>
+
+        <p class="field-label">التصنيف</p>
+        <div id="sheetCats" class="chips"></div>
+
+        <p class="field-label">النوع</p>
+        <div id="sheetType" class="chips">
+            <button class="chip is-active" type="button" data-fixed="0">مصروف يومي</button>
+            <button class="chip" type="button" data-fixed="1">فاتورة أو اشتراك</button>
+        </div>
+
+        <p id="sheetDay" class="sheet-day"></p>
+
+        <div class="sheet-actions">
+            <button id="sheetSave" class="primary-btn" type="button">احفظ المصروف</button>
+            <button id="sheetCancel" class="ghost-btn" type="button">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<noscript><p class="noscript">التطبيق محتاج JavaScript شغال في المتصفح عشان يشتغل.</p></noscript>
+
+<script src="./parser.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>

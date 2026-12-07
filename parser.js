@@ -1,0 +1,275 @@
+/* ------------------------------------------------------------------
+   parser.js — فهم جملة المصروف المصري (Egyptian Arabic expense parser)
+   يعمل في المتصفح (window.MasareefParser) وفي Node (module.exports)
+   ------------------------------------------------------------------ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory();
+    else root.MasareefParser = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
+
+    /* ---------------- categories ---------------- */
+
+    var CATEGORIES = [
+        { key: 'food', label: 'أكل وشرب', color: '#E36D42' },
+        { key: 'transport', label: 'مواصلات', color: '#5C76AD' },
+        { key: 'bills', label: 'فواتير', color: '#D8B76A' },
+        { key: 'rent', label: 'إيجار', color: '#C95F5B' },
+        { key: 'subs', label: 'اشتراكات', color: '#706F9C' },
+        { key: 'health', label: 'صحة', color: '#D99091' },
+        { key: 'shopping', label: 'تسوق', color: '#987FA0' },
+        { key: 'fun', label: 'ترفيه', color: '#A8AF6D' },
+        { key: 'other', label: 'تاني', color: '#7F9C7D' }
+    ];
+
+    /* الكلمات مكتوبة بعد التطبيع: ة→ه ، ى→ي ، أإآ→ا ، من غير تشكيل */
+    var KEYWORDS = [
+        ['subs', ['اشتراك', 'اشتراكات', 'نتفليكس', 'نيتفليكس', 'سبوتيفاي', 'سبوتيفى', 'شاهد', 'انغامي', 'يوتيوب', 'باقه', 'باقة', 'ديسكورد']],
+        ['rent', ['ايجار', 'الايجار', 'ايجارالشقه', 'سكن', 'الشقه']],
+        ['bills', ['كهربا', 'كهرباء', 'الكهربا', 'نت', 'انترنت', 'النت', 'غاز', 'الغاز', 'مياه', 'ميه', 'الميه', 'فاتوره', 'فاتورة', 'فواتير', 'موبايل', 'تليفون', 'تلفون', 'ارضي', 'عداد', 'اناره']],
+        ['transport', ['بنزين', 'البنزين', 'بنزينه', 'سولار', 'ديزل', 'تاكسي', 'تاكسى', 'اوبر', 'كريم', 'مواصلات', 'اتوبيس', 'مترو', 'ميكروباص', 'توك توك', 'ركنه', 'باركنج', 'غيار زيت', 'صيانه عربيه', 'زيت عربيه']],
+        ['food', ['سوبر ماركت', 'سوبرماركت', 'سوبر مركت', 'ماركت', 'بقاله', 'بقالة', 'اكل', 'الاكل', 'مطعم', 'مطاعم', 'قهوه', 'قهوة', 'كافيه', 'كافي', 'كوفي', 'فطار', 'فطور', 'غدا', 'غداء', 'عشا', 'عشاء', 'خضار', 'فاكهه', 'فاكهة', 'لحوم', 'فراخ', 'سمك', 'حلويات', 'عصير', 'بيتزا', 'شاورما', 'كشري', 'برجر', 'ساندوتش', 'سندوتش', 'مكرونه', 'جبنه', 'عيش', 'لبن', 'نسكافيه', 'ستاربكس', 'ماكدونالدز', 'مكدونالدز', 'كنتاكي', 'طلبات', 'فاست فود']],
+        ['health', ['صيدليه', 'صيدلية', 'دوا', 'دواء', 'ادويه', 'دكتور', 'دكتوره', 'دكتورة', 'مستشفي', 'مستشفى', 'عياده', 'عيادة', 'تحاليل', 'اسنان', 'علاج', 'فيتامين']],
+        ['shopping', ['هدوم', 'ملابس', 'تسوق', 'جزمه', 'جزمة', 'قميص', 'بنطلون', 'تيشيرت', 'تيشرت', 'شنطه', 'شنطة', 'عطر', 'اكسسوار', 'ساعه', 'امازون', 'نون', 'شي ان', 'لابتوب']],
+        ['fun', ['خروجه', 'خروجة', 'سينما', 'سينيما', 'فيلم', 'ترفيه', 'قعده', 'قعدة', 'حفله', 'حفلة', 'العاب', 'بلايستيشن', 'نزهه', 'نزهة', 'رحله', 'رحلة', 'ماتش', 'كوره', 'شيشه']]
+    ];
+
+    /* ---------------- number words ---------------- */
+
+    var WORDS = {
+        واحد: 1, واحده: 1, اتنين: 2, اثنين: 2, تلاته: 3, تلاتة: 3, ثلاثه: 3, ثلاث: 3,
+        اربعه: 4, اربعة: 4, خمسه: 5, خمسة: 5, سته: 6, ستة: 6, سبعه: 7, سبعة: 7,
+        تمانيه: 8, تمانية: 8, تمنيه: 8, تسعه: 9, تسعة: 9,
+        عشره: 10, عشرة: 10, حداشر: 11, اتناشر: 12, تلتاشر: 13, اربعتاشر: 14, خمستاشر: 15,
+        ستاشر: 16, سبعتاشر: 17, تمنتاشر: 18, تسعتاشر: 19,
+        عشرين: 20, تلاتين: 30, تلاتيين: 30, اربعين: 40, خمسين: 50, ستين: 60,
+        سبعين: 70, تمانين: 80, تسعين: 90,
+        ميه: 100, مية: 100, مايه: 100, ميتين: 200, متين: 200,
+        تلتميه: 300, تلتمية: 300, تلاتميه: 300, ربعميه: 400, ربعمية: 400,
+        خمسميه: 500, خمسمية: 500, ستميه: 600, ستمية: 600,
+        سبعميه: 700, سبعمية: 700, تمنميه: 800, تمنمية: 800, تسعميه: 900, تسعمية: 900
+    };
+
+    var THOUSANDS = { الف: 1000, الاف: 1000, الوف: 1000, الفين: 2000, الفان: 2000 };
+
+    var FRACTIONS = { نص: 0.5, ربع: 0.25, تلت: 1 / 3 };
+
+    /* كلمات مش جزء من اسم المصروف */
+    var FILLER = {
+        /* أفعال */
+        صرفت: 1, صرفنا: 1, صرف: 1, دفعت: 1, دفعنا: 1, دفع: 1, اشتريت: 1, اشتري: 1, شريت: 1,
+        سجل: 1, سجلت: 1, ضيف: 1, ضفت: 1, حطيت: 1, حط: 1, اتدفع: 1, اتدفعت: 1, خرج: 1, خرجت: 1,
+        طلع: 1, طلعت: 1, كان: 1, كاني: 1, اده: 1,
+        /* أسماء وحسابات */
+        مصروف: 1, مصاريف: 1, حساب: 1, فلوس: 1, تمن: 1, ثمن: 1, سعر: 1, سعره: 1, سعرها: 1,
+        /* عملة */
+        جنيه: 1, جنيها: 1, جنيهات: 1, جنيهين: 1, جنية: 1, ج: 1, م: 1, جم: 1,
+        كاش: 1, كارد: 1, فيزا: 1, باوند: 1, ريال: 1, دولار: 1,
+        /* حشو */
+        في: 1, من: 1, علي: 1, على: 1, عن: 1, الي: 1, الى: 1, عشان: 1, علشان: 1, بتاع: 1,
+        بتاعت: 1, حوالي: 1, تقريبا: 1, كده: 1, كمان: 1, تاني: 1, بس: 1, يا: 1, انا: 1,
+        و: 1, ب: 1, ل: 1, ع: 1, مع: 0, ال: 1,
+        /* وقت */
+        النهارده: 1, اليوم: 1, امبارح: 1, حالا: 1, دلوقتي: 1, الصبح: 1, بالليل: 1,
+        بليل: 1, الظهر: 1, العصر: 1, بالظبط: 1, بالضبط: 1, قوي: 1, شويه: 1
+    };
+
+    var DATE_WORDS = { النهارده: 0, اليوم: 0, حالا: 0, دلوقتي: 0, امبارح: -1, 'اول امبارح': -2 };
+
+    var AR_DIGITS = /[\u0660-\u0669]/g;
+    var FA_DIGITS = /[\u06F0-\u06F9]/g;
+
+    function toLatinDigits(text) {
+        return String(text || '')
+            .replace(AR_DIGITS, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+            .replace(FA_DIGITS, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+    }
+
+    /* تطبيع الحروف لمقارنة الكلمات بس (مش للعرض) */
+    function normToken(token) {
+        return String(token || '')
+            .replace(/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/[ىئ]/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/[ؤ]/g, 'و')
+            .replace(/[^\u0621-\u064A0-9.]/g, '')
+            .trim();
+    }
+
+    /* نص "ناعم": أرقام لاتيني + مسافات حول الأرقام + فواصل عربية تبقى مسافات */
+    function softNormalize(text) {
+        return toLatinDigits(text)
+            .replace(/[\u066C,]/g, '')
+            .replace(/\u066B/g, '.')
+            .replace(/[،؛؟!]/g, ' ')
+            .replace(/(\d)\s*([^\d\s.,])/g, '$1 $2')
+            .replace(/([^\d\s.,])\s*(\d)/g, '$1 $2')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function digitsOf(token) {
+        if (!/^\d+(?:\.\d+)?$/.test(token)) return null;
+        var value = Number(token);
+        return isFinite(value) ? value : null;
+    }
+
+    function numberFromWords(normTokens, consumed) {
+        var total = null;
+        var used = false;
+        for (var i = 0; i < normTokens.length; i++) {
+            var token = normTokens[i];
+            var bare = token;
+            if (bare.length > 2 && bare.charAt(0) === 'و') {
+                var withoutWaw = bare.slice(1);
+                if (WORDS[withoutWaw] || THOUSANDS[withoutWaw] || FRACTIONS[withoutWaw]) bare = withoutWaw;
+            }
+            if (THOUSANDS[bare]) {
+                total = (total === null || total === 0 ? 1 : total) * THOUSANDS[bare];
+                consumed[i] = true;
+                used = true;
+                continue;
+            }
+            if (WORDS[bare]) {
+                total = (total === null ? 0 : total) + WORDS[bare];
+                consumed[i] = true;
+                used = true;
+                continue;
+            }
+            if (FRACTIONS[bare]) {
+                total = (total === null ? 0 : total) + FRACTIONS[bare];
+                consumed[i] = true;
+                used = true;
+                continue;
+            }
+        }
+        return used ? total : null;
+    }
+
+    function matchCategory(normText) {
+        for (var c = 0; c < KEYWORDS.length; c++) {
+            var key = KEYWORDS[c][0];
+            var words = KEYWORDS[c][1].slice().sort(function (a, b) { return b.length - a.length; });
+            for (var w = 0; w < words.length; w++) {
+                var word = words[w];
+                if (normText.indexOf(word) !== -1) {
+                    return { cat: key, keyword: word };
+                }
+            }
+        }
+        return { cat: 'other', keyword: '' };
+    }
+
+    function todayISO(now) {
+        var d = now ? new Date(now) : new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function shiftISO(iso, days) {
+        var parts = iso.split('-').map(Number);
+        var d = new Date(parts[0], parts[1] - 1, parts[2]);
+        d.setDate(d.getDate() + days);
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    /* ---------------- main ---------------- */
+
+    function parseExpense(text, options) {
+        options = options || {};
+        var base = options.today || todayISO();
+        var raw = String(text || '').trim();
+        var soft = softNormalize(raw);
+        var tokens = soft ? soft.split(' ') : [];
+        var norm = tokens.map(normToken);
+        var consumed = {};
+
+        /* المبلغ: أرقام الأول، وبعدها كلام */
+        var amount = null;
+        for (var i = 0; i < tokens.length; i++) {
+            var value = digitsOf(norm[i]);
+            if (value !== null && value > 0) {
+                amount = value;
+                consumed[i] = true;
+                break;
+            }
+        }
+        if (amount === null) {
+            var fromWords = numberFromWords(norm, consumed);
+            if (fromWords !== null && fromWords > 0) amount = fromWords;
+        }
+
+        /* اسم المصروف = الكلمات اللي فاضلة بعد المبلغ والحشو */
+        var titleTokens = [];
+        var restNorm = [];
+        for (var t = 0; t < tokens.length; t++) {
+            if (consumed[t]) continue;
+            var n = norm[t];
+            if (!n) continue;
+            if (FILLER[n]) continue;
+            if (n.length === 1 && n !== '0') continue;
+            titleTokens.push(tokens[t]);
+            restNorm.push(n);
+        }
+
+        /* التصنيف من اسم المصروف الأول، ولو مفيش نرجع للجملة كلها */
+        var match = matchCategory(restNorm.join(' '));
+        if (match.cat === 'other') {
+            var whole = matchCategory(norm.join(' '));
+            if (whole.cat !== 'other') match = whole;
+        }
+
+        var title = titleTokens.join(' ').replace(/\s+/g, ' ').trim();
+        if (!title) {
+            if (match.keyword) title = match.keyword;
+            else {
+                var catMeta = CATEGORIES.filter(function (c) { return c.key === match.cat; })[0];
+                title = match.cat === 'other' ? 'مصروف' : (catMeta ? catMeta.label : 'مصروف');
+            }
+        }
+
+        /* التاريخ */
+        var day = base;
+        var joined = ' ' + norm.join(' ') + ' ';
+        if (joined.indexOf(' اول امبارح ') !== -1) day = shiftISO(base, -2);
+        else if (joined.indexOf(' امبارح ') !== -1) day = shiftISO(base, -1);
+
+        var fixed = match.cat === 'rent' || match.cat === 'bills' || match.cat === 'subs' ||
+            joined.indexOf(' فاتوره ') !== -1 || joined.indexOf(' اشتراك ') !== -1;
+
+        var result = {
+            ok: amount !== null,
+            reason: amount === null ? 'no-amount' : '',
+            amount: amount === null ? null : Math.round(amount * 100) / 100,
+            title: title,
+            cat: match.cat,
+            matchedKeyword: match.keyword,
+            fixed: fixed,
+            day: day,
+            transcript: raw,
+            normalized: soft
+        };
+        return result;
+    }
+
+    /* قراءة مبلغ مكتوب (يدوي) */
+    function parseAmountText(text) {
+        var clean = toLatinDigits(text)
+            .replace(/[\u066C,\s]/g, '')
+            .replace(/\u066B/g, '.')
+            .replace(/[^\d.]/g, '');
+        if (!clean) return null;
+        var value = Number(clean);
+        return isFinite(value) ? value : null;
+    }
+
+    return {
+        parseExpense: parseExpense,
+        parseAmountText: parseAmountText,
+        normalize: softNormalize,
+        normToken: normToken,
+        CATEGORIES: CATEGORIES,
+        todayISO: todayISO,
+        shiftISO: shiftISO
+    };
+});
