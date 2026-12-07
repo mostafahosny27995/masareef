@@ -222,6 +222,26 @@
                 <button id="tgClear" class="text-btn tg-clear" type="button" hidden>اقفل الإرسال</button>
             </section>
 
+            <section class="card backup-card" aria-label="نسخة احتياطية من البيانات">
+                <div class="card-head">
+                    <div>
+                        <p class="card-eyebrow">نسخة احتياطية</p>
+                        <h2 class="card-title">انقل بياناتك أو خد نسخة</h2>
+                        <p class="card-sub">لو بتفتح التطبيق من الشاشة الرئيسية مرة ومن كروم مرة تانية، كل واحد فيهم بيحفظ لوحده. نزّل نسخة من اللي فيه بياناتك واسترجعها في التاني.</p>
+                    </div>
+                </div>
+
+                <div class="backup-actions">
+                    <button id="backupExport" class="primary-btn" type="button">نزّل نسخة من بياناتي</button>
+                    <label id="backupImport" class="ghost-btn backup-import">
+                        <span>استرجع من ملف</span>
+                        <input id="backupInput" class="photo-input" type="file" accept="application/json,.json">
+                    </label>
+                </div>
+
+                <p class="backup-note">الاسترجاع بيضيف اللي مش موجود عندك بس، ومبيمسحش أي حاجة. بعد الاسترجاع هتلاقي رسالة بتقولك اتضاف كام مصروف.</p>
+            </section>
+
             <p class="foot">
                 الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي. لو شغّلت تليجرام فوق، المصروف بيتبعتلك انت بس على تليجرام.
             </p>

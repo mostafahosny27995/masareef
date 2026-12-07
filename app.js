@@ -485,6 +485,190 @@
         }, 2600);
     }
 
+    /* ---------------- نسخة احتياطية (تصدير واسترجاع) ---------------- */
+
+    function backupKey(item) {
+        return [
+            item.month || '',
+            item.day || '',
+            String(item.name || '').replace(/\s+/g, ' ').trim().toLowerCase(),
+            round2(Number(item.amount) || 0)
+        ].join('|');
+    }
+
+    function buildBackup() {
+        var payload = {
+            app: 'masareef',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            income: store.income,
+            items: store.items,
+            settings: {}
+        };
+        var cfg = tgConfig();
+        if (cfg) payload.settings.telegramChat = cfg.chat;
+        return payload;
+    }
+
+    function downloadBlob(blob, name) {
+        try {
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = name;
+            link.rel = 'noopener';
+            document.body.appendChild(link);
+            link.click();
+            setTimeout(function () {
+                URL.revokeObjectURL(url);
+                if (link.parentNode) link.parentNode.removeChild(link);
+            }, 1500);
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function exportBackup() {
+        var json = JSON.stringify(buildBackup(), null, 2);
+        var name = 'masareef-backup-' + P.todayISO() + '.json';
+        var blob = new Blob([json], { type: 'application/json' });
+
+        /* على الآيفون بنستخدم شيت المشاركة عشان «حفظ في الملفات» يشتغل من غير تحميل */
+        var file = null;
+        try {
+            file = new File([blob], name, { type: 'application/json' });
+        } catch (error) {
+            file = null;
+        }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+            navigator.share({ files: [file], title: 'نسخة من بيانات مصاريف' }).then(function () {
+                toast('خدت نسخة من بياناتك.');
+            }).catch(function (error) {
+                if (error && error.name === 'AbortError') return;
+                if (downloadBlob(blob, name)) toast('خدت نسخة من بياناتك.');
+                else toast('مش قادر أعمل نسخة على المتصفح ده.');
+            });
+            return;
+        }
+        if (downloadBlob(blob, name)) toast('خدت نسخة من بياناتك.');
+        else toast('مش قادر أعمل نسخة على المتصفح ده.');
+    }
+
+    /* الدمج آمن: بيضيف اللي مش موجود، ومبيمسحش أي حاجة عندك */
+    function mergeBackup(data) {
+        if (!data || typeof data !== 'object' || !Array.isArray(data.items)) return null;
+
+        var seenIds = {};
+        var seenKeys = {};
+        store.items.forEach(function (item) {
+            seenIds[item.id] = true;
+            seenKeys[backupKey(item)] = true;
+        });
+
+        var added = 0;
+        var skipped = 0;
+
+        data.items.forEach(function (raw) {
+            if (!raw || typeof raw !== 'object') { skipped++; return; }
+            var name = String(raw.name || '').replace(/\s+/g, ' ').trim();
+            var amount = Number(raw.amount);
+            if (!name || !isFinite(amount) || amount <= 0) { skipped++; return; }
+            var day = /^\d{4}-\d{2}-\d{2}$/.test(String(raw.day || '')) ? String(raw.day) : '';
+            var month = /^\d{4}-\d{2}$/.test(String(raw.month || '')) ? String(raw.month) : (day ? day.slice(0, 7) : '');
+            if (!month) { skipped++; return; }
+
+            var record = {
+                id: typeof raw.id === 'string' && raw.id && !seenIds[raw.id] ? raw.id : uid(),
+                month: month,
+                name: name,
+                amount: round2(amount),
+                cat: CATEGORY_KEYS[raw.cat] ? raw.cat : 'other',
+                fixed: raw.fixed === true,
+                paid: raw.paid === true,
+                day: day || (month + '-01'),
+                ts: Number(raw.ts) || Date.now(),
+                source: typeof raw.source === 'string' && raw.source ? raw.source : 'import'
+            };
+
+            var key = backupKey(record);
+            if (seenIds[record.id] || seenKeys[key]) { skipped++; return; }
+            seenIds[record.id] = true;
+            seenKeys[key] = true;
+            store.items.push(record);
+            added++;
+        });
+
+        var incomeAdded = 0;
+        if (data.income && typeof data.income === 'object') {
+            Object.keys(data.income).forEach(function (month) {
+                if (!/^\d{4}-\d{2}$/.test(month)) return;
+                var value = Number(data.income[month]);
+                if (!isFinite(value) || value <= 0) return;
+                if (!store.income[month]) {
+                    store.income[month] = round2(value);
+                    incomeAdded++;
+                }
+            });
+        }
+
+        if (added || incomeAdded) {
+            save();
+            renderAll();
+        }
+
+        return { added: added, skipped: skipped, income: incomeAdded };
+    }
+
+    function importBackupFile(file) {
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+            var data = null;
+            try {
+                data = JSON.parse(String(reader.result || ''));
+            } catch (error) {
+                data = null;
+            }
+            var result = mergeBackup(data);
+            if (!result) {
+                toast('الملف ده مش نسخة من بيانات مصاريف.');
+                return;
+            }
+            if (!result.added && !result.income) {
+                toast(result.skipped ? 'كل اللي في الملف موجود عندك بالفعل.' : 'الملف فاضي مفيش فيه حاجة تتضاف.');
+                return;
+            }
+            var message = 'اتضاف ' + result.added + (result.added === 1 ? ' مصروف' : ' مصاريف');
+            if (result.income) message += ' ودخل ' + result.income + ' شهر';
+            if (result.skipped) message += '، و' + result.skipped + ' كانوا موجودين';
+            toast(message);
+        };
+        reader.onerror = function () {
+            toast('مش قادر أقرا الملف ده.');
+        };
+        reader.readAsText(file);
+    }
+
+    function bindBackup() {
+        var exportBtn = $('backupExport');
+        var input = $('backupInput');
+        if (exportBtn) {
+            exportBtn.addEventListener('click', function () {
+                exportBackup();
+            });
+        }
+        if (input) {
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+                if (file) importBackupFile(file);
+                setTimeout(function () {
+                    try { input.value = ''; } catch (error) { /* مش مشكلة */ }
+                }, 500);
+            });
+        }
+    }
+
     /* ---------------- telegram ---------------- */
 
     var TG_KEY = 'masareef.tg';
@@ -1624,6 +1808,7 @@
         maybeSeedDemo();
         bind();
         bindPhoto();
+        bindBackup();
         bindInstall();
         bindTelegram();
         tgRender();
