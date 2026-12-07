@@ -19,6 +19,7 @@
         { key: 'health', label: 'صحة', color: '#D99091' },
         { key: 'shopping', label: 'تسوق', color: '#987FA0' },
         { key: 'fun', label: 'ترفيه', color: '#A8AF6D' },
+        { key: 'transfer', label: 'تحويل لشخص', color: '#4C9A93' },
         { key: 'other', label: 'تاني', color: '#7F9C7D' }
     ];
 

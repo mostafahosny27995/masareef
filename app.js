@@ -1028,8 +1028,19 @@
     var CATEGORY_KEYS = {};
     CATEGORIES.forEach(function (category) { CATEGORY_KEYS[category.key] = true; });
 
+    function normalizeName(value) {
+        return String(value || '')
+            .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/[ىئ]/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
     function entryKey(name, amount, day) {
-        return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase() + '|' + round2(Number(amount) || 0) + '|' + (day || '');
+        return normalizeName(name) + '|' + round2(Number(amount) || 0) + '|' + (day || '');
     }
 
     function handleImportHash() {
@@ -1049,13 +1060,20 @@
         }
 
         var seen = readSeen();
-        var existing = {};
+        var byKey = {};
         store.items.forEach(function (item) {
-            existing[entryKey(item.name, item.amount, item.day)] = true;
+            var itemKey = entryKey(item.name, item.amount, item.day);
+            if (!byKey[itemKey]) byKey[itemKey] = [];
+            byKey[itemKey].push(item);
         });
 
         var added = [];
+        var updated = 0;
         var skipped = 0;
+
+        function sameSpelling(a, b) {
+            return String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim();
+        }
 
         list.forEach(function (raw) {
             if (!raw || typeof raw !== 'object') { skipped++; return; }
@@ -1066,28 +1084,52 @@
             var cat = CATEGORY_KEYS[raw.cat] ? raw.cat : 'other';
             var fixed = raw.fixed === true || raw.fixed === 1 || raw.fixed === '1';
             var key = entryKey(title, amount, day);
+            var matches = byKey[key] || [];
+
+            /* نفس الاسم والمبلغ واليوم موجود؟ نطابق أو نظبطه في مكانه */
+            if (matches.length) {
+                var identical = null;
+                for (var m = 0; m < matches.length; m++) {
+                    if (sameSpelling(matches[m].name, title) && matches[m].cat === cat && !!matches[m].fixed === fixed) {
+                        identical = matches[m];
+                        break;
+                    }
+                }
+                if (identical) { skipped++; return; }
+
+                var target = matches[0];
+                if (!sameSpelling(target.name, title)) target.name = title;
+                if (target.cat !== cat) target.cat = cat;
+                if (!!target.fixed !== fixed) target.fixed = fixed;
+                updated++;
+                return;
+            }
+
             var sig = 'i' + smsSignature('import|' + title + '|' + amount + '|' + day);
-            if (existing[key] || seen.indexOf(sig) !== -1) { skipped++; return; }
+            if (seen.indexOf(sig) !== -1) { skipped++; return; }
             var record = buildRecord({ name: title, amount: amount, cat: cat, fixed: fixed, day: day, source: 'import' });
             store.items.unshift(record);
-            existing[key] = true;
+            byKey[key] = [record];
             seen.unshift(sig);
             added.push(record);
         });
 
-        if (added.length) {
+        if (added.length || updated) {
             writeSeen(seen);
             save();
-            view.month = added[0].month;
-            saveMonth();
+            if (added.length) {
+                view.month = added[0].month;
+                saveMonth();
+            }
             renderAll();
         }
 
         var message;
-        if (added.length === 1) message = 'اتضاف مصروف واحد من الاستيراد';
-        else if (added.length) message = 'اتضاف ' + added.length + ' مصاريف من الاستيراد';
-        else message = 'مفيش حاجة اتضافت';
-        if (skipped) message += added.length ? '، و' + skipped + ' كانوا مكررين' : '، كله مكرر أو مش مفهوم';
+        if (added.length && updated) message = 'اتضاف ' + added.length + ' واتظبط ' + updated;
+        else if (added.length) message = 'اتضاف ' + added.length + (added.length === 1 ? ' مصروف' : ' مصاريف') + ' من الاستيراد';
+        else if (updated) message = 'اتظبط ' + updated + ' مصروف موجود';
+        else message = 'مفيش حاجة اتغيرت';
+        if (skipped) message += '، و' + skipped + ' مكرر';
         showBanner(message, added.length ? added.map(function (item) { return item.id; }) : null);
         return true;
     }
