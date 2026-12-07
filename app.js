@@ -510,6 +510,7 @@
         }
         renderAll();
         toast('اتضاف: ' + record.name + ' ' + fmt(record.amount) + ' ج.م');
+        return record;
     }
 
     function togglePaid(id) {
@@ -894,6 +895,151 @@
         });
     }
 
+    /* ---------------- رسالة البنك من الاختصار (deep link) ---------------- */
+
+    var SMS_SEEN_KEY = 'masareef.sms.seen';
+
+    function readSeen() {
+        try {
+            var raw = localStorage.getItem(SMS_SEEN_KEY);
+            var list = raw ? JSON.parse(raw) : [];
+            return Array.isArray(list) ? list : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function rememberSeen(sig) {
+        var list = readSeen();
+        if (list.indexOf(sig) !== -1) return;
+        list.unshift(sig);
+        try {
+            localStorage.setItem(SMS_SEEN_KEY, JSON.stringify(list.slice(0, 60)));
+        } catch (error) {
+            /* التخزين مقفول، مفيش حاجة نعملها */
+        }
+    }
+
+    /* بصمة النص: نفس الرسالة ما تتسجلش مرتين */
+    function smsSignature(text) {
+        var clean = String(text || '').replace(/\s+/g, ' ').trim();
+        var hash = 5381;
+        for (var i = 0; i < clean.length; i++) {
+            hash = ((hash * 33) ^ clean.charCodeAt(i)) >>> 0;
+        }
+        return 's' + hash.toString(36) + '-' + clean.length;
+    }
+
+    function hashPayload() {
+        var hash = String(location.hash || '');
+        if (hash.indexOf('sms=') === -1) return '';
+        var parts = hash.replace(/^#/, '').split('&');
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i].indexOf('sms=') === 0) {
+                var value = parts[i].slice(4);
+                try {
+                    return decodeURIComponent(value.replace(/\+/g, ' '));
+                } catch (error) {
+                    return value;
+                }
+            }
+        }
+        return '';
+    }
+
+    function clearHash() {
+        if (!location.hash) return;
+        try {
+            history.replaceState(null, '', location.pathname + location.search);
+        } catch (error) {
+            location.hash = '';
+        }
+    }
+
+    var bannerTimer = null;
+
+    function showBanner(text, undoId) {
+        var old = document.getElementById('smsBanner');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+
+        var banner = document.createElement('div');
+        banner.id = 'smsBanner';
+        banner.setAttribute('role', 'status');
+        banner.setAttribute('aria-live', 'polite');
+        banner.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:60;background:#241c19;color:#faf7f3;' +
+            'border-radius:18px;padding:14px 16px;box-shadow:0 18px 40px -18px rgba(36,28,25,0.75);' +
+            'display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px;line-height:1.5;font-family:inherit;';
+
+        var label = document.createElement('span');
+        label.textContent = text;
+        label.style.cssText = 'flex:1;';
+        banner.appendChild(label);
+
+        if (undoId) {
+            var undo = document.createElement('button');
+            undo.type = 'button';
+            undo.textContent = 'تراجع';
+            undo.style.cssText = 'background:#c9a24d;color:#241c19;border:0;border-radius:999px;padding:8px 14px;' +
+                'font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;';
+            undo.addEventListener('click', function () {
+                undoItem(undoId);
+                if (banner.parentNode) banner.parentNode.removeChild(banner);
+            });
+            banner.appendChild(undo);
+        }
+
+        document.body.appendChild(banner);
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(function () {
+            if (banner.parentNode) banner.parentNode.removeChild(banner);
+        }, 12000);
+    }
+
+    function undoItem(id) {
+        var before = store.items.length;
+        store.items = store.items.filter(function (item) { return item.id !== id; });
+        if (store.items.length !== before) {
+            save();
+            renderAll();
+            toast('اتشال');
+        }
+    }
+
+    function handleSmsHash() {
+        var text = hashPayload();
+        if (!text) return;
+        clearHash();
+
+        var sig = smsSignature(text);
+        if (readSeen().indexOf(sig) !== -1) {
+            showBanner('الرسالة دي اتسجلت قبل كده، مش هتتضاف تاني.', null);
+            return;
+        }
+
+        var bank = P.parseBankSms ? P.parseBankSms(text, { today: P.todayISO() }) : null;
+        if (bank && bank.kind && bank.kind !== 'unknown') {
+            if (bank.kind !== 'outgoing' || !bank.ok) {
+                rememberSeen(sig);
+                showBanner(bank.message || 'الرسالة دي مش مصروف خارج، مش هتتسجل.', null);
+                return;
+            }
+            var record = addItem({ name: bank.title, amount: bank.amount, cat: bank.cat, day: bank.day, source: 'sms' });
+            rememberSeen(sig);
+            showBanner('اتضاف من رسالة البنك: ' + record.name + ' ' + fmt(record.amount) + ' ج.م', record.id);
+            return;
+        }
+
+        var generic = P.parseExpense(text, { today: P.todayISO() });
+        if (!generic.ok) {
+            rememberSeen(sig);
+            showBanner('مش عرفت أطلع مصروف من الرسالة دي.', null);
+            return;
+        }
+        var plain = addItem({ name: generic.title, amount: generic.amount, cat: generic.cat, day: generic.day, source: 'sms' });
+        rememberSeen(sig);
+        showBanner('اتضاف: ' + plain.name + ' ' + fmt(plain.amount) + ' ج.م', plain.id);
+    }
+
     /* ---------------- PWA ---------------- */
 
     function registerServiceWorker() {
@@ -983,6 +1129,9 @@
         bindInstall();
         renderAll();
         registerServiceWorker();
+
+        handleSmsHash();
+        window.addEventListener('hashchange', handleSmsHash);
 
         var params = new URLSearchParams(location.search);
         if (params.get('demo') === 'voice') {

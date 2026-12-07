@@ -252,6 +252,191 @@
         return result;
     }
 
+    /* ---------------- bank SMS (رسائل البنك) ---------------- */
+
+    /* كلمات التجار اللاتينية اللي بتظهر في رسائل البنك */
+    var BANK_LATIN = [
+        ['food', ['CAFE', 'COFFEE', 'CAFETERIA', 'PIZZA', 'RESTAURANT', 'MCDONALD', 'KFC', 'BURGER', 'BAKERY', 'BAKERS', 'SUPERMARKET', 'HYPERMARKET', 'MARKET', 'CARREFOUR', 'AUCHAN', 'SPINNEYS', 'TALABAT', 'ELMENUS', 'STARBUCKS', 'FOOD', 'GOURMET', 'BUTCHER', 'JUICE', 'ICE CREAM', 'CANDY', 'CILANTRO', 'ABOUELSID', 'SEGO', 'DOMTY', 'JOHINA']],
+        ['bills', ['ETISALAT', 'VODAFONE', 'ORANGE', 'TELECOM', 'ELECTRIC', 'ELECTRICITY', 'WATER', 'INTERNET', 'BILL', 'LINKDSL', 'GAS']],
+        ['transport', ['UBER', 'CAREEM', 'SWVL', 'PETROL', 'FUEL', 'GAS STATION', 'TAXI', 'METRO', 'TOTAL', 'MOBIL', 'CHILLOUT', 'BENZINE', 'PARKING']],
+        ['health', ['PHARMACY', 'HOSPITAL', 'CLINIC', 'LAB', 'MEDICAL', 'PHARMA', 'SEIF', 'ROSHDY']],
+        ['shopping', ['AMAZON', 'NOON', 'JUMIA', 'ZARA', 'H&M', 'SHEIN', 'DECATHLON', 'IKEA', 'FASHION', 'BOUTIQUE']],
+        ['subs', ['NETFLIX', 'SPOTIFY', 'SHAHID', 'YOUTUBE', 'APPLE', 'GOOGLE', 'MICROSOFT', 'ADOBE', 'ANGHAMI']],
+        ['fun', ['CINEMA', 'VOX', 'MOVIE', 'BOWLING']]
+    ];
+
+    /* نص الرسالة موحّد للمقارنة بس (مش للعرض) */
+    function smsNormalize(text) {
+        return toLatinDigits(text)
+            .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/[ىئ]/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/[،؛]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function normTokensOf(text) {
+        return String(text || '').split(/\s+/).map(normToken).filter(Boolean).join(' ');
+    }
+
+    function pad2(value) {
+        return String(value).length < 2 ? '0' + value : String(value);
+    }
+
+    /* المبلغ: بعد خصم / بمبلغ / EGP / جم، ومن غير ما نلمس المتاح أو الرصيد أو رقم الكارت */
+    function bankAmount(text) {
+        var cut = toLatinDigits(text).split(/(?:المتاح|الرصيد|رصيدك|المتاحه|available)/i)[0];
+        var patterns = [
+            /(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/i,
+            /([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)/i,
+            /(?:بمبلغ|بقيمة|مبلغ|بمقدار)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)?\s*([0-9]+(?:[.,][0-9]{1,2})?)/i,
+            /(?:خصم|سحب|دفع|شراء)\s*(?:EGP|L\.?E\.?|ج\.م|جم|جنيه)?\s*([0-9]+(?:[.,][0-9]{1,2})?)/i
+        ];
+        for (var i = 0; i < patterns.length; i++) {
+            var match = patterns[i].exec(cut);
+            if (match) {
+                var value = Number(String(match[1]).replace(/,/g, ''));
+                if (isFinite(value) && value > 0) return value;
+            }
+        }
+        return null;
+    }
+
+    /* التاريخ: dd/mm/yy أو dd/mm/yyyy أو yyyy-mm-dd */
+    function bankDay(text, base) {
+        var clean = toLatinDigits(text);
+        var match = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(clean);
+        if (match) {
+            var day = Number(match[1]);
+            var month = Number(match[2]);
+            var year = Number(match[3]);
+            if (year < 100) year += 2000;
+            if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+                return year + '-' + pad2(month) + '-' + pad2(day);
+            }
+        }
+        match = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(clean);
+        if (match) {
+            var year2 = Number(match[1]);
+            var month2 = Number(match[2]);
+            var day2 = Number(match[3]);
+            if (day2 >= 1 && day2 <= 31 && month2 >= 1 && month2 <= 12) {
+                return year2 + '-' + pad2(month2) + '-' + pad2(day2);
+            }
+        }
+        return base || todayISO();
+    }
+
+    /* التاجر: اللي بعد «عند» لحد أول كلمة مفتاحية */
+    function bankMerchant(text) {
+        var match = /(?:عند|لدي)\s+(.{2,60}?)(?=\s+(?:الساعه|يوم|بتاريخ|المتاح|الرصيد|رقم|بنجاح|علي|في)(?:\s|$)|$)/.exec(text);
+        if (!match) return '';
+        var name = match[1].replace(/\s+/g, ' ').replace(/[.،,]+$/, '').trim();
+        return name.length > 48 ? name.slice(0, 48).trim() : name;
+    }
+
+    /* المستلم في التحويل: اللي بعد «إلى» */
+    function bankRecipient(text) {
+        var match = /(?:الي|الى|إلى)\s+([^\d\n.]{2,40}?)(?=\s*(?:رقم|الساعه|يوم|بتاريخ|بنجاح|في|\.|$))/.exec(text);
+        if (!match) return '';
+        var name = match[1].replace(/\s+/g, ' ').replace(/[.،,]+$/, '').trim();
+        return name.length > 30 ? name.slice(0, 30).trim() : name;
+    }
+
+    /* نص من غير الوقت والتاريخ والرصيد، للتصنيف بس */
+    function cleanForCategory(text) {
+        return smsNormalize(text)
+            .split(/(?:المتاح|الرصيد|رصيدك|available)/i)[0]
+            .replace(/الساعه\s*\d{1,2}:\d{2}/g, ' ')
+            .replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g, ' ')
+            .replace(/\d{4}-\d{1,2}-\d{1,2}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?/g, ' ')
+            .replace(/رقم\s*\d+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    /* التصنيف: كلمات التاجر اللاتينية الأول، وبعدين الكلمات العربية المعتادة */
+    function bankCategory(upperText, titleText, cleanText) {
+        for (var c = 0; c < BANK_LATIN.length; c++) {
+            var words = BANK_LATIN[c][1];
+            for (var w = 0; w < words.length; w++) {
+                var word = words[w].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                var re = new RegExp('(^|[^A-Z])' + word + '([^A-Z]|$)');
+                if (re.test(upperText)) return BANK_LATIN[c][0];
+            }
+        }
+        var fromTitle = matchCategory(normTokensOf(titleText));
+        if (fromTitle.cat !== 'other') return fromTitle.cat;
+        return matchCategory(normTokensOf(cleanText)).cat;
+    }
+
+    /* قراءة رسالة بنك: بيرجع kind = outgoing / incoming / declined / login / other / unknown */
+    function parseBankSms(text, options) {
+        options = options || {};
+        var base = options.today || todayISO();
+        var raw = String(text || '').trim();
+        var latin = toLatinDigits(raw);
+        var norm = smsNormalize(latin);
+        var upper = latin.toUpperCase();
+
+        var result = {
+            ok: false,
+            kind: 'unknown',
+            reason: '',
+            amount: null,
+            title: '',
+            cat: 'other',
+            day: base,
+            merchant: '',
+            message: '',
+            raw: raw
+        };
+
+        /* رسالة دخول أو رفض أو تحويل داخل، قبل أي كلام عن المبلغ */
+        if (/(تم الدخول|تسجيل الدخول|دخول علي خدمه|تم تسجيل)/.test(norm)) {
+            result.kind = 'login';
+            result.message = 'رسالة دخول على الخدمة، مش مصروف.';
+            return result;
+        }
+        if (/(مرفوض|تم الرفض|رفض العمليه|غير كافي|رصيد غير كافي|فشل|لم يتم|تم الغاء)/.test(norm)) {
+            result.kind = 'declined';
+            result.message = 'عملية مرفوضة، مش هتتسجل.';
+            return result;
+        }
+        if (/(تم استلام|استلمت|ايداع|تم ايداع|اضيف|تم اضافه|وارد|تحويل وارد|دخل حسابك|حواله وارده|تم اضافه مبلغ)/.test(norm)) {
+            result.kind = 'incoming';
+            result.message = 'فلوس داخلة، مش مصروف.';
+            return result;
+        }
+
+        /* مش رسالة بنك؟ نرجع unknown عشان التطبيق يستعمل البارس العادي */
+        if (!/(بطاق|المتاح|الرصيد|حسابك|رصيد|EGP|تم خصم|تحويل|مشتريات|دفع|خصم)/.test(latin)) return result;
+
+        var outgoing = /(خصم|سحب|دفع|شراء|مشتريات|تحويل|مدفوع|رسوم|عموله)/.test(norm);
+        var amount = bankAmount(latin);
+        if (!outgoing || amount === null) {
+            result.kind = 'other';
+            result.message = 'الرسالة دي مش مصروف خارج.';
+            return result;
+        }
+
+        var merchant = bankMerchant(latin);
+        var recipient = merchant ? '' : bankRecipient(latin);
+        var title = merchant || (recipient ? 'تحويل إلى ' + recipient : 'مصروف من البنك');
+
+        result.ok = true;
+        result.kind = 'outgoing';
+        result.amount = Math.round(amount * 100) / 100;
+        result.title = title;
+        result.cat = bankCategory(upper, title, cleanForCategory(latin));
+        result.day = bankDay(latin, base);
+        result.merchant = merchant;
+        result.message = '';
+        return result;
+    }
+
     /* قراءة مبلغ مكتوب (يدوي) */
     function parseAmountText(text) {
         var clean = toLatinDigits(text)
@@ -265,6 +450,7 @@
 
     return {
         parseExpense: parseExpense,
+        parseBankSms: parseBankSms,
         parseAmountText: parseAmountText,
         normalize: softNormalize,
         normToken: normToken,
