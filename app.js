@@ -744,6 +744,158 @@
         toast('اتمسح');
     }
 
+    /* ---------------- صورة الفاتورة (OCR في المتصفح) ---------------- */
+
+    var OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    var ocrScriptPromise = null;
+    var ocrWorker = null;
+    var photoBusy = false;
+
+    function setPhotoStatus(text, progress) {
+        var el = $('photoStatus');
+        if (!el) return;
+        if (!text) {
+            el.hidden = true;
+            el.textContent = '';
+            return;
+        }
+        el.hidden = false;
+        el.textContent = typeof progress === 'number' && progress > 0 && progress < 1
+            ? text + ' ' + Math.round(progress * 100) + '%'
+            : text;
+    }
+
+    function loadOcrScript() {
+        if (ocrScriptPromise) return ocrScriptPromise;
+        ocrScriptPromise = new Promise(function (resolve, reject) {
+            var tag = document.createElement('script');
+            tag.src = OCR_SRC;
+            tag.async = true;
+            tag.onload = function () { resolve(); };
+            tag.onerror = function () {
+                ocrScriptPromise = null;
+                reject(new Error('ocr-script'));
+            };
+            document.head.appendChild(tag);
+        });
+        return ocrScriptPromise;
+    }
+
+    function getOcrWorker() {
+        if (ocrWorker) return Promise.resolve(ocrWorker);
+        return loadOcrScript().then(function () {
+            if (!window.Tesseract || !window.Tesseract.createWorker) throw new Error('ocr-missing');
+            return window.Tesseract.createWorker('ara+eng', 1, {
+                logger: function (message) {
+                    if (!message || !message.status) return;
+                    if (message.status === 'loading tesseract core' || message.status === 'initializing tesseract') {
+                        setPhotoStatus('بجهز القارئ أول مرة…', message.progress);
+                    } else if (message.status === 'loading language traineddata') {
+                        setPhotoStatus('بنزّل بيانات العربي أول مرة (بتاخد وقت)', message.progress);
+                    } else if (message.status === 'initializing api') {
+                        setPhotoStatus('بجهز القارئ…', message.progress);
+                    }
+                }
+            });
+        }).then(function (worker) {
+            ocrWorker = worker;
+            return worker;
+        });
+    }
+
+    /* نكبّر الصورة قبل القراءة — الأرقام بتتقرا أحسن بكتير على 1600 بكسل */
+    function receiptCanvas(file) {
+        return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function () {
+                var target = 1600;
+                var scale = target / img.width;
+                if (scale < 0.2) scale = 0.2;
+                if (scale > 3) scale = 3;
+                var w = Math.round(img.width * scale);
+                var h = Math.round(img.height * scale);
+                var maxH = 2800;
+                if (h > maxH) {
+                    w = Math.round(w * maxH / h);
+                    h = maxH;
+                }
+                var canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                URL.revokeObjectURL(url);
+                resolve(canvas);
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                reject(new Error('image'));
+            };
+            img.src = url;
+        });
+    }
+
+    function readReceipt(file) {
+        if (photoBusy || !file) return;
+        photoBusy = true;
+        setPhotoStatus('بقرأ الصورة…', 0);
+
+        receiptCanvas(file).then(function (canvas) {
+            setPhotoStatus('بقرأ الصورة…', 0);
+            return getOcrWorker().then(function (worker) {
+                return worker.recognize(canvas);
+            });
+        }).then(function (result) {
+            var text = result && result.data ? String(result.data.text || '') : '';
+            var parsed = P.parseReceipt ? P.parseReceipt(text, { today: P.todayISO() }) : null;
+            photoBusy = false;
+            setPhotoStatus('');
+
+            if (!parsed || !parsed.ok) {
+                openSheet({
+                    amount: 0,
+                    title: parsed && parsed.title ? parsed.title : '',
+                    cat: parsed ? parsed.cat : 'other',
+                    fixed: false,
+                    day: P.todayISO(),
+                    transcript: 'صورة فاتورة — مقدرتش أطلع المبلغ'
+                });
+                toast('مقدرتش أطلع المبلغ من الصورة. اكتبه بنفسك.');
+                return;
+            }
+
+            openSheet({
+                amount: parsed.amount,
+                title: parsed.title,
+                cat: parsed.cat,
+                fixed: false,
+                day: parsed.day,
+                transcript: parsed.totalLine ? 'صورة: ' + parsed.totalLine : 'صورة فاتورة'
+            });
+            if (parsed.warnings && parsed.warnings.length) {
+                toast('راجع المبلغ قبل الحفظ — الرقم ده اتقرأ من صورة.');
+            }
+        }).catch(function () {
+            photoBusy = false;
+            setPhotoStatus('');
+            toast('مش قادر أقرا الصورة. جرب صورة أوضح أو أقرب، وتأكد إن فيه نت.');
+        });
+    }
+
+    function bindPhoto() {
+        var btn = $('photoBtn');
+        var input = $('photoInput');
+        if (!btn || !input) return;
+        btn.addEventListener('click', function () {
+            input.value = '';
+            input.click();
+        });
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            if (file) readReceipt(file);
+        });
+    }
+
     /* ---------------- voice ---------------- */
 
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1456,6 +1608,7 @@
         loadMonth();
         maybeSeedDemo();
         bind();
+        bindPhoto();
         bindInstall();
         bindTelegram();
         tgRender();

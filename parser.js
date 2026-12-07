@@ -467,6 +467,221 @@
         return result;
     }
 
+    /* ---------------- قراءة صورة فاتورة (OCR) ---------------- */
+
+    var RECEIPT_TOTAL = /(grand\s*total|total\s*due|total|amount\s*due|balance\s*due|net\s*total|الاجمالي|الإجمالي|الاجمالى|الإجمالى|اجمالي|إجمالي|المجموع|مجموع|المستحق|الصافي|صافي|كلي|الكلي)/i;
+    var RECEIPT_SUBTOTAL = /(sub\s*total|subtotal|قبل الضريب|بدون ضريب|صافي القيمه|صافي القيمة)/i;
+    var RECEIPT_IGNORE = /(tel|phone|mobile|fax|هاتف|تليفون|موبايل|فاكس|date|التاريخ|time|الساعه|الساعة|invoice|receipt|فاتوره|فاتورة|رقم الضريب|tax\s*id|cashier|كاشير|barcode|باركود|كاش|تغيير|change|cash|visa|mastercard|discount|خصم|شكرا|thank)/i;
+
+    function receiptValue(raw) {
+        var s = String(raw || '').replace(/\s+/g, '');
+        if (!s) return null;
+        if (/^[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?$/.test(s)) s = s.replace(/,/g, '');
+        else if (/^[0-9]+,[0-9]{1,2}$/.test(s)) s = s.replace(',', '.');
+        else s = s.replace(/,/g, '.');
+        var value = Number(s);
+        return isFinite(value) ? value : null;
+    }
+
+    function receiptNumbers(line) {
+        var out = [];
+        var re = /([0-9]{1,3}(?:[ ,][0-9]{3})+(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)/g;
+        var m;
+        while ((m = re.exec(String(line || ''))) !== null) {
+            var raw = m[1].replace(/\s+/g, '');
+            var value = receiptValue(raw);
+            if (value === null) continue;
+            out.push({ raw: raw, value: value, dec: /[.,][0-9]{1,2}$/.test(raw) });
+        }
+        return out;
+    }
+
+    function receiptPlausible(value) {
+        return value > 0 && value < 500000;
+    }
+
+    /* المبلغ: سطر الإجمالي الأول، ولو مفيش ناخد أكبر رقم معقول */
+    function pickReceiptAmount(lines) {
+        var decimals = [];
+        lines.forEach(function (line) {
+            receiptNumbers(line).forEach(function (n) {
+                if (n.dec) decimals.push(n.value);
+            });
+        });
+
+        for (var i = lines.length - 1; i >= 0; i--) {
+            var line = lines[i];
+            if (!RECEIPT_TOTAL.test(line) || RECEIPT_SUBTOTAL.test(line)) continue;
+            var nums = receiptNumbers(line).filter(function (n) { return receiptPlausible(n.value); });
+            if (!nums.length) continue;
+            var chosen = nums[nums.length - 1];
+            return finishAmount(chosen, decimals, true, line, lines);
+        }
+
+        var best = null;
+        var bestAny = null;
+        lines.forEach(function (line) {
+            if (RECEIPT_IGNORE.test(line)) return;
+            receiptNumbers(line).forEach(function (n) {
+                if (!receiptPlausible(n.value)) return;
+                if (n.dec && (!best || n.value > best.value)) best = n;
+                if (n.value < 10000 && (!bestAny || n.value > bestAny.value)) bestAny = n;
+            });
+        });
+        if (!best) best = bestAny;
+        if (best) return finishAmount(best, decimals, false, '', lines);
+        return null;
+    }
+
+    /* مجموع أرقام البنود، عشان نتأكد إن الإجمالي منطقي قبل ما نظبط القروش */
+    function receiptItemSum(lines) {
+        var sum = 0;
+        lines.forEach(function (line) {
+            if (RECEIPT_TOTAL.test(line) || RECEIPT_IGNORE.test(line)) return;
+            var nums = receiptNumbers(line).filter(function (n) { return receiptPlausible(n.value); });
+            if (!nums.length) return;
+            sum += nums[nums.length - 1].value;
+        });
+        return sum;
+    }
+
+    /* إصلاح القروش اللي بتضيع في OCR: 46227 → 462.27 لو في دليل على كده */
+    function finishAmount(chosen, decimals, fromTotalLine, line, lines) {
+        var result = { value: chosen.value, raw: chosen.raw, dec: chosen.dec, fromTotalLine: fromTotalLine, line: line, warnings: [] };
+        if (chosen.dec) return result;
+        var digits = chosen.raw.replace(/[^0-9]/g, '');
+        if (!digits) return result;
+        var numeric = Number(digits);
+        for (var i = 0; i < decimals.length; i++) {
+            if (Math.round(decimals[i] * 100) === numeric) {
+                result.value = decimals[i];
+                result.dec = true;
+                result.repaired = true;
+                return result;
+            }
+        }
+        /* رقم من غير قروش في سطر الإجمالي، وفي قروش في باقي الفاتورة: نشوف لو /100 منطقي */
+        if (fromTotalLine && digits.length >= 4 && digits.length <= 6 && decimals.length) {
+            var guess = numeric / 100;
+            var items = receiptItemSum(lines || []);
+            if (items > 0 && guess >= items * 0.5 && guess <= items * 3) {
+                result.value = Math.round(guess * 100) / 100;
+                result.dec = true;
+                result.repaired = true;
+                return result;
+            }
+        }
+        if (digits.length >= 5) result.warnings.push('noCents');
+        return result;
+    }
+
+    function pickReceiptMerchant(lines) {
+        for (var i = 0; i < lines.length && i < 8; i++) {
+            var line = String(lines[i] || '').replace(/[|_=~*]+/g, ' ').replace(/\s+/g, ' ').trim();
+            if (line.length < 3) continue;
+            if (RECEIPT_IGNORE.test(line) || RECEIPT_TOTAL.test(line)) continue;
+            var digits = (line.match(/[0-9]/g) || []).length;
+            if (digits / line.length > 0.4) continue;
+            var letters = (line.match(/[A-Za-z\u0600-\u06FF]/g) || []).length;
+            if (letters < 3) continue;
+            var name = line
+                .replace(/[0-9\u0660-\u0669].*$/, '')
+                .replace(/[^\w\u0600-\u06FF\s&'.\-]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            if (name.length >= 3) return name;
+        }
+        return '';
+    }
+
+    function pickReceiptDay(text) {
+        var t = toLatinDigits(String(text || ''))
+            .replace(/[\[\]|\\{}()]/g, '/')
+            .replace(/\/{2,}/g, '/');
+        var m = /(20[0-9]{2})[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(t);
+        if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) {
+            return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+        }
+        m = /(\d{1,2})[-\/.](\d{1,2})[-\/.](20[0-9]{2}|\d{2})/.exec(t);
+        if (m && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) {
+            var year = m[3].length === 2 ? '20' + m[3] : m[3];
+            return year + '-' + pad2(m[2]) + '-' + pad2(m[1]);
+        }
+        return null;
+    }
+
+    /* أسماء محلات وبراندات شائعة في مصر، للتصنيف من صورة الفاتورة */
+    var RECEIPT_BRANDS = [
+        ['food', ['carrefour', 'spinneys', 'seoudi', 'metro', 'hyper', 'kazyon', 'gourmet', 'kheir', 'zaki', 'bisco', 'supermarket', 'market', 'grocery', 'bakery', 'kfc', 'mcdonald', 'pizza', 'burger', 'talabat', 'elmenus', 'starbucks', 'costa', 'cilantro', 'بقاله', 'سوبر ماركت', 'هايبر', 'كارفور', 'سبينس', 'سعودي', 'خير', 'زكي', 'مخبز', 'مطعم', 'كافيه', 'كافي', 'قهوه', 'بيتزا', 'ماكدونالدز', 'طلبات']],
+        ['transport', ['uber', 'careem', 'petrol', 'benz', 'gas station', 'shell', 'mobil', 'total egypt', 'wataniya', 'اوبر', 'كريم', 'بنزين', 'محطه', 'تعاون', 'مواصلات', 'مترو الانفاق']],
+        ['bills', ['vodafone', 'orange', 'etisalat', 'electricity', 'water bill', 'gas bill', 'فودافون', 'اتصالات', 'كهربا', 'غاز', 'مياه', 'فاتوره']],
+        ['health', ['pharmacy', 'hospital', 'clinic', 'lab', 'صيدليه', 'مستشفي', 'عياده', 'معمل', 'تحاليل']],
+        ['shopping', ['amazon', 'noon', 'jumia', 'shein', 'zara', 'h&m', 'decathlon', 'امازون', 'نون', 'جوميا']],
+        ['subs', ['netflix', 'spotify', 'shahid', 'youtube', 'نتفليكس', 'شاهد', 'سبوتيفاي']],
+        ['fun', ['cinema', 'vox', 'cimatheque', 'سينما', 'بلايستيشن']]
+    ];
+
+    function matchReceiptBrand(text) {
+        var norm = normTokensOf(text);
+        for (var i = 0; i < RECEIPT_BRANDS.length; i++) {
+            var key = RECEIPT_BRANDS[i][0];
+            var words = RECEIPT_BRANDS[i][1];
+            for (var w = 0; w < words.length; w++) {
+                if (norm.indexOf(normTokensOf(words[w])) !== -1) return key;
+            }
+        }
+        return '';
+    }
+
+    /* نص صورة الفاتورة → مصروف مقترح (المستخدم بيراجعه قبل الحفظ) */
+    function parseReceipt(text, options) {
+        options = options || {};
+        var today = options.today || todayISO();
+        var lines = toLatinDigits(String(text || ''))
+            .replace(/\u066B/g, '.')
+            .replace(/\u066C/g, ',')
+            .split(/\r?\n/)
+            .map(function (line) { return line.replace(/\s+/g, ' ').trim(); })
+            .filter(function (line) { return line.length > 0; });
+
+        if (!lines.length) {
+            return { ok: false, message: 'مقدرتش أقرا حاجة من الصورة.', amount: null, title: '', cat: 'other', day: null, warnings: [] };
+        }
+
+        var amount = pickReceiptAmount(lines);
+        var merchant = pickReceiptMerchant(lines);
+        var day = pickReceiptDay(lines.join('\n'));
+        var warnings = amount ? amount.warnings.slice() : [];
+
+        var guess = matchCategory(normTokensOf(merchant));
+        if (guess.cat === 'other') {
+            var brand = matchReceiptBrand(merchant);
+            if (brand) guess = { cat: brand, keyword: '' };
+        }
+        if (guess.cat === 'other') {
+            var fromItems = matchCategory(normTokensOf(lines.slice(1).join(' ')));
+            if (fromItems.cat !== 'other') guess = fromItems;
+            else {
+                var brandItems = matchReceiptBrand(lines.slice(1).join(' '));
+                if (brandItems) guess = { cat: brandItems, keyword: '' };
+            }
+        }
+
+        if (!amount) warnings.push('noAmount');
+
+        return {
+            ok: !!(amount && amount.value > 0),
+            amount: amount ? amount.value : null,
+            title: merchant || 'مصروف من صورة',
+            cat: guess.cat,
+            day: day || today,
+            totalLine: amount ? amount.line : '',
+            fromTotalLine: amount ? !!amount.fromTotalLine : false,
+            warnings: warnings,
+            message: amount ? '' : 'مقدرتش أطلع مبلغ من الصورة، اكتبه بنفسك.'
+        };
+    }
+
     /* قراءة مبلغ مكتوب (يدوي) */
     function parseAmountText(text) {
         var clean = toLatinDigits(text)
@@ -482,6 +697,7 @@
         parseExpense: parseExpense,
         parseBankSms: parseBankSms,
         parseAmountText: parseAmountText,
+        parseReceipt: parseReceipt,
         normalize: softNormalize,
         normToken: normToken,
         CATEGORIES: CATEGORIES,
