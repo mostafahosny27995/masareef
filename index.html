@@ -184,8 +184,36 @@
                 <p id="breakdownEmpty" class="empty" hidden>أول ما تضيف مصروف، هتشوف هنا تقسيم فلوسك على التصنيفات.</p>
             </section>
 
+            <section class="card tg-card" aria-label="إرسال المصاريف على تليجرام">
+                <div class="card-head">
+                    <div>
+                        <p class="card-eyebrow">تليجرام</p>
+                        <h2 class="card-title">ابعت المصاريف على تليجرام</h2>
+                        <p class="card-sub">كل مصروف بيتحفظ يوصلك رسالة على تليجرام فيها المبلغ والاسم والتصنيف والتاريخ.</p>
+                    </div>
+                </div>
+
+                <label class="field">
+                    <span class="field-label">توكن البوت</span>
+                    <input id="tgToken" class="text-input" dir="ltr" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="الصق توكن البوت هنا">
+                </label>
+
+                <label class="field">
+                    <span class="field-label">رقم الشات (chat id)</span>
+                    <input id="tgChat" class="text-input" dir="ltr" inputmode="numeric" autocomplete="off" value="1125425409">
+                </label>
+
+                <div class="tg-actions">
+                    <button id="tgSave" class="primary-btn" type="button">احفظ وشغّل</button>
+                    <button id="tgTest" class="ghost-btn" type="button">ابعت تجربة</button>
+                </div>
+
+                <p id="tgStatus" class="tg-status">الإرسال مقفول. الصق توكن البوت واضغط «احفظ وشغّل».</p>
+                <button id="tgClear" class="text-btn tg-clear" type="button" hidden>اقفل الإرسال</button>
+            </section>
+
             <p class="foot">
-                الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي ومفيش حاجة بتتبعت لأي حد.
+                الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي. لو شغّلت تليجرام فوق، المصروف بيتبعتلك انت بس على تليجرام.
             </p>
         </div>
     </div>

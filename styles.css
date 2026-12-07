@@ -1272,6 +1272,46 @@ bdi {
     }
 }
 
+/* ---------------- telegram ---------------- */
+
+.tg-card .field + .field {
+    margin-top: 12px;
+}
+
+.tg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.tg-actions .primary-btn {
+    flex: 1 1 160px;
+    width: auto;
+    padding: 0 20px;
+}
+
+.tg-actions .ghost-btn {
+    flex: 0 0 auto;
+    height: 50px;
+    padding: 0 18px;
+}
+
+.tg-status {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    line-height: 1.7;
+}
+
+.tg-status.is-on {
+    color: var(--ink-2);
+}
+
+.tg-clear {
+    margin-top: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

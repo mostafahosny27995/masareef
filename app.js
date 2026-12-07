@@ -485,6 +485,188 @@
         }, 2600);
     }
 
+    /* ---------------- telegram ---------------- */
+
+    var TG_KEY = 'masareef.tg';
+    var TG_CHAT_DEFAULT = '1125425409';
+    var TG_API = 'https://api.telegram.org/bot';
+    var tgWarned = false;
+
+    function tgConfig() {
+        try {
+            var raw = localStorage.getItem(TG_KEY);
+            if (!raw) return null;
+            var data = JSON.parse(raw);
+            if (!data || typeof data !== 'object') return null;
+            var token = typeof data.token === 'string' ? data.token.trim() : '';
+            if (!token) return null;
+            var chat = String(data.chat || TG_CHAT_DEFAULT).trim() || TG_CHAT_DEFAULT;
+            return { token: token, chat: chat };
+        } catch (error) {
+            return null;
+        }
+    }
+
+    function tgStore(token, chat) {
+        try {
+            if (!token) localStorage.removeItem(TG_KEY);
+            else localStorage.setItem(TG_KEY, JSON.stringify({ token: token, chat: chat }));
+            return true;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    /* رسالة مقروءة فيها المبلغ والاسم والتصنيف والتاريخ */
+    function tgText(record) {
+        var lines = [
+            '💸 مصروف جديد',
+            'المبلغ: ' + fmt(record.amount) + ' ج.م',
+            'الحاجة: ' + record.name,
+            'التصنيف: ' + catMeta(record.cat).label,
+            'التاريخ: ' + (record.day ? dayLabel(record.day) + ' ' + record.day.slice(0, 4) : '')
+        ];
+        if (record.fixed) lines.push('النوع: فاتورة أو اشتراك');
+        return lines.join('\n');
+    }
+
+    /* بنبعت بـ GET عشان مفيش CORS preflight. التوكن مبيظهرش في أي لوج أو رسالة خطأ. */
+    function tgRequest(url) {
+        if (typeof window.fetch === 'function') {
+            return window.fetch(url, {
+                method: 'GET',
+                mode: 'cors',
+                cache: 'no-store',
+                credentials: 'omit',
+                referrerPolicy: 'no-referrer'
+            }).then(function (res) {
+                return { ok: res.ok, status: res.status };
+            }).catch(function () {
+                return { ok: false, status: 0 };
+            });
+        }
+        var img = new Image();
+        img.src = url;
+        return Promise.resolve({ ok: true, status: 0 });
+    }
+
+    function tgSend(text, config) {
+        var cfg = config || tgConfig();
+        if (!cfg) return Promise.resolve({ ok: false, status: -1 });
+        var url = TG_API + cfg.token + '/sendMessage' +
+            '?chat_id=' + encodeURIComponent(cfg.chat) +
+            '&text=' + encodeURIComponent(text) +
+            '&disable_web_page_preview=true';
+        return tgRequest(url);
+    }
+
+    function tgNotify(record) {
+        var cfg = tgConfig();
+        if (!cfg) return;
+        tgSend(tgText(record), cfg).then(function (result) {
+            if (result.ok || tgWarned) return;
+            tgWarned = true;
+            toast('المصروف اتحفظ، بس مش عارف يبعته على تليجرام. راجع التوكن في إعدادات تليجرام تحت.');
+        });
+    }
+
+    function tgRender() {
+        var input = $('tgToken');
+        var chat = $('tgChat');
+        var status = $('tgStatus');
+        var clear = $('tgClear');
+        if (!input || !chat || !status) return;
+        var cfg = tgConfig();
+        input.value = '';
+        if (cfg) {
+            input.placeholder = 'متسجل على الجهاز ده — اكتب توكن جديد لو عايز تغيّره';
+            chat.value = cfg.chat;
+            status.textContent = 'الإرسال شغال. كل مصروف بيتحفظ هيوصلك على تليجرام عند الشات ' + cfg.chat + '.';
+            status.classList.add('is-on');
+            if (clear) clear.hidden = false;
+        } else {
+            input.placeholder = 'الصق توكن البوت هنا';
+            if (!String(chat.value || '').trim()) chat.value = TG_CHAT_DEFAULT;
+            status.textContent = 'الإرسال مقفول. الصق توكن البوت واضغط «احفظ وشغّل».';
+            status.classList.remove('is-on');
+            if (clear) clear.hidden = true;
+        }
+    }
+
+    function tgReport(result) {
+        if (result.ok) {
+            toast('تمام، هيبعتلك على تليجرام.');
+            return;
+        }
+        if (result.status === 401 || result.status === 404) {
+            toast('تليجرام رفض التوكن. اتأكد إنك ناسخه كامل ومفيهوش مسافة.');
+            return;
+        }
+        if (result.status === 400) {
+            toast('تليجرام رفض الرسالة. اتأكد من رقم الشات.');
+            return;
+        }
+        toast('مش عارف يوصل لتليجرام. جرب تاني بعد شوية.');
+    }
+
+    function bindTelegram() {
+        var saveBtn = $('tgSave');
+        if (!saveBtn) return;
+
+        saveBtn.addEventListener('click', function () {
+            var input = $('tgToken');
+            var chatInput = $('tgChat');
+            var current = tgConfig();
+            var token = String(input.value || '').trim().replace(/\s+/g, '');
+            var chat = String(chatInput.value || '').trim();
+
+            if (!token && current) token = current.token;
+
+            if (!token) {
+                toast('الصق توكن البوت الأول.');
+                input.focus();
+                return;
+            }
+            if (token.indexOf(':') === -1 || token.length < 20) {
+                toast('شكل التوكن مش مظبوط. انسخه زي ما هو من BotFather.');
+                return;
+            }
+            if (!/^(@[A-Za-z0-9_]{3,}|-?\d{4,})$/.test(chat)) {
+                toast('رقم الشات لازم يكون أرقام بس (زي 1125425409).');
+                return;
+            }
+            if (!tgStore(token, chat)) {
+                toast('مش قادر أحفظ على الجهاز ده. يمكن التخزين مقفول في المتصفح.');
+                return;
+            }
+            tgWarned = false;
+            input.value = '';
+            tgRender();
+            tgSend('اتربط تمام ✅\nمن دلوقتي كل مصروف هيتحفظ هيوصلك هنا.', { token: token, chat: chat }).then(tgReport);
+        });
+
+        var testBtn = $('tgTest');
+        if (testBtn) {
+            testBtn.addEventListener('click', function () {
+                if (!tgConfig()) {
+                    toast('شغّل الإرسال الأول بالتوكن.');
+                    return;
+                }
+                tgSend('تجربة من تطبيق مصاريف ✅').then(tgReport);
+            });
+        }
+
+        var clearBtn = $('tgClear');
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                tgStore('', TG_CHAT_DEFAULT);
+                tgWarned = false;
+                tgRender();
+                toast('الإرسال على تليجرام اتقفل.');
+            });
+        }
+    }
+
     /* ---------------- items ---------------- */
 
     function buildRecord(data) {
@@ -514,6 +696,7 @@
         }
         renderAll();
         toast('اتضاف: ' + record.name + ' ' + fmt(record.amount) + ' ج.م');
+        tgNotify(record);
         return record;
     }
 
@@ -1261,6 +1444,8 @@
         maybeSeedDemo();
         bind();
         bindInstall();
+        bindTelegram();
+        tgRender();
         renderAll();
         registerServiceWorker();
 
