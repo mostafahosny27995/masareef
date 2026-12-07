@@ -1405,6 +1405,49 @@ bdi {
     }
 }
 
+.backup-toggle {
+    margin-top: 12px;
+    align-self: flex-start;
+}
+
+.backup-panel {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+
+.backup-text {
+    width: 100%;
+    min-height: 120px;
+    max-height: 260px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--ink);
+    resize: vertical;
+    direction: ltr;
+    text-align: left;
+}
+
+.backup-panel .backup-actions {
+    margin-top: 12px;
+}
+
+.build-tag {
+    display: inline-block;
+    margin-inline-start: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--ink-3);
+    font-size: 10.5px;
+    letter-spacing: 0.02em;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -239,11 +239,24 @@
                     </label>
                 </div>
 
+                <button id="backupTextToggle" class="text-btn backup-toggle" type="button">التحميل مش شغال؟ انسخ النص</button>
+
+                <div id="backupPanel" class="backup-panel" hidden>
+                    <label class="field">
+                        <span class="field-label">نسخة بياناتك كنص — انسخها واحفظها في الملاحظات، أو الصق نسخة قديمة هنا واسترجعها</span>
+                        <textarea id="backupText" class="backup-text" dir="ltr" spellcheck="false" autocapitalize="off"></textarea>
+                    </label>
+                    <div class="backup-actions">
+                        <button id="backupCopy" class="primary-btn" type="button">انسخ النص</button>
+                        <button id="backupRestoreText" class="ghost-btn" type="button">استرجع من النص</button>
+                    </div>
+                </div>
+
                 <p class="backup-note">الاسترجاع بيضيف اللي مش موجود عندك بس، ومبيمسحش أي حاجة. بعد الاسترجاع هتلاقي رسالة بتقولك اتضاف كام مصروف.</p>
             </section>
 
             <p class="foot">
-                الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي. لو شغّلت تليجرام فوق، المصروف بيتبعتلك انت بس على تليجرام.
+                الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي. لو شغّلت تليجرام فوق، المصروف بيتبعتلك انت بس على تليجرام. <span id="buildTag" class="build-tag">v12</span>
             </p>
         </div>
     </div>

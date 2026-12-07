@@ -11,6 +11,7 @@
     var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
+    var BUILD = 'v12';
 
     /* ---------------- helpers ---------------- */
 
@@ -529,6 +530,14 @@
         }
     }
 
+    function showBackupPanel(text) {
+        var panel = $('backupPanel');
+        var area = $('backupText');
+        if (!panel || !area) return;
+        if (typeof text === 'string') area.value = text;
+        panel.hidden = false;
+    }
+
     function exportBackup() {
         var json = JSON.stringify(buildBackup(), null, 2);
         var name = 'masareef-backup-' + P.todayISO() + '.json';
@@ -541,18 +550,78 @@
         } catch (error) {
             file = null;
         }
-        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+
+        if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: 'نسخة من بيانات مصاريف' }).then(function () {
                 toast('خدت نسخة من بياناتك.');
             }).catch(function (error) {
                 if (error && error.name === 'AbortError') return;
-                if (downloadBlob(blob, name)) toast('خدت نسخة من بياناتك.');
-                else toast('مش قادر أعمل نسخة على المتصفح ده.');
+                /* المستخدم قفل الشيت أو المشاركة مش شغالة: منعملش حاجة، النص موجود تحت */
+            });
+            showBackupPanel(json);
+            return;
+        }
+
+        var downloaded = downloadBlob(blob, name);
+        showBackupPanel(json);
+        toast(downloaded
+            ? 'النسخة جاهزة — لو الملف مانزلش، انسخ النص من تحت.'
+            : 'انسخ النص من تحت واحفظه في الملاحظات.');
+    }
+
+    function copyBackupText() {
+        var area = $('backupText');
+        if (!area) return;
+        var text = area.value;
+        if (!text) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+                toast('اتنسخ — الصقه في الملاحظات أو في التطبيق التاني.');
+            }).catch(function () {
+                area.focus();
+                area.select();
+                toast('النص اتحدد — دوس نسخ من القائمة.');
             });
             return;
         }
-        if (downloadBlob(blob, name)) toast('خدت نسخة من بياناتك.');
-        else toast('مش قادر أعمل نسخة على المتصفح ده.');
+        area.focus();
+        area.select();
+        try {
+            document.execCommand('copy');
+            toast('اتنسخ — الصقه في الملاحظات.');
+        } catch (error) {
+            toast('النص اتحدد — دوس نسخ من القائمة.');
+        }
+    }
+
+    function restoreFromText() {
+        var area = $('backupText');
+        if (!area) return;
+        var raw = String(area.value || '').trim();
+        if (!raw) {
+            toast('الصق النسخة في الخانة الأول.');
+            return;
+        }
+        var data = null;
+        try {
+            data = JSON.parse(raw);
+        } catch (error) {
+            data = null;
+        }
+        var result = mergeBackup(data);
+        if (!result) {
+            toast('النص ده مش نسخة من بيانات مصاريف.');
+            return;
+        }
+        if (!result.added && !result.income) {
+            toast(result.skipped ? 'كل اللي في النسخة موجود عندك بالفعل.' : 'النسخة فاضية مفيش فيها حاجة.');
+            return;
+        }
+        var message = 'اتضاف ' + result.added + (result.added === 1 ? ' مصروف' : ' مصاريف');
+        if (result.income) message += ' ودخل ' + result.income + ' شهر';
+        if (result.skipped) message += '، و' + result.skipped + ' كانوا موجودين';
+        toast(message);
+        area.value = '';
     }
 
     /* الدمج آمن: بيضيف اللي مش موجود، ومبيمسحش أي حاجة عندك */
@@ -667,6 +736,25 @@
                 }, 500);
             });
         }
+        var toggle = $('backupTextToggle');
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                var panel = $('backupPanel');
+                if (!panel) return;
+                if (panel.hidden) {
+                    var area = $('backupText');
+                    if (area && !area.value) area.value = JSON.stringify(buildBackup(), null, 2);
+                    panel.hidden = false;
+                    if (area) area.focus();
+                } else {
+                    panel.hidden = true;
+                }
+            });
+        }
+        var copyBtn = $('backupCopy');
+        if (copyBtn) copyBtn.addEventListener('click', copyBackupText);
+        var restoreBtn = $('backupRestoreText');
+        if (restoreBtn) restoreBtn.addEventListener('click', restoreFromText);
     }
 
     /* ---------------- telegram ---------------- */
@@ -1803,6 +1891,8 @@
     /* ---------------- boot ---------------- */
 
     function boot() {
+        var tag = $('buildTag');
+        if (tag) tag.textContent = BUILD;
         load();
         loadMonth();
         maybeSeedDemo();
