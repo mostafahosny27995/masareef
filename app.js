@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v64';
+    var BUILD = 'v65';
 
     /* ---------------- helpers ---------------- */
 
@@ -2533,6 +2533,15 @@
 
     /* ---------------- التعرف على الصوت على السيرفر ---------------- */
     /* سيب اللينك فاضي لحد ما الـ Worker ينتشر. وهو فاضي، الموقع بيستخدم محرك المتصفح بس. */
+    /* لغة الواجهة الحالية: ar أو en (الافتراضي عربي) */
+    function currentLang() {
+        try {
+            var saved = localStorage.getItem('masareef-lang');
+            if (saved === 'en' || saved === 'ar') return saved;
+        } catch (e) { }
+        return 'ar';
+    }
+
     var STT_ENDPOINT = 'https://masareef-stt.masareef-hosny.workers.dev/';
     /* مفتاح مشترك مع الـ Worker، لازم يتغير في الملفين مع بعض */
     var STT_TOKEN_KEY = 'masareef-stt-2026-12';
@@ -2764,7 +2773,8 @@
             }
             var started = Date.now();
             var guard = sttAbort(STT_TIMEOUT_MS);
-            return fetch(STT_ENDPOINT, {
+            var sttLang = currentLang();
+            return fetch(STT_ENDPOINT + '?lang=' + encodeURIComponent(sttLang), {
                 method: 'POST',
                 headers: headers,
                 body: blob,
@@ -2785,7 +2795,66 @@
         });
     }
 
+    /* فحص محلي للتسجيل قبل أي رفع: نفك الصوت ونقيس مدته الحقيقية */
+    function validateRecording(blob) {
+        return new Promise(function (resolve) {
+            var bytes = blob.size;
+            var mime = String(blob.type || '');
+            var kind = /webm/.test(mime) ? 'webm' : /mp4|m4a|aac/.test(mime) ? 'mp4'
+                : /ogg/.test(mime) ? 'ogg' : /wav/.test(mime) ? 'wav' : (mime || 'unknown');
+            var done = function (ok, reason, durMs) { resolve({ ok: ok, reason: reason, bytes: bytes, kind: kind, durMs: durMs || 0 }); };
+            var Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx || typeof blob.arrayBuffer !== 'function') { done(true, 'unchecked', 0); return; }
+            var ctx = null;
+            blob.arrayBuffer().then(function (buf) {
+                return new Promise(function (res, rej) {
+                    ctx = new Ctx();
+                    var maybe = ctx.decodeAudioData(buf.slice(0), res, rej);
+                    if (maybe && maybe.then) maybe.then(res, rej);
+                });
+            }).then(function (audio) {
+                var durMs = Math.round(((audio && audio.duration) || 0) * 1000);
+                if (ctx && ctx.close) { try { ctx.close(); } catch (e) { } }
+                if (!durMs) { done(false, 'no-duration', 0); return; }
+                if (durMs < 300) { done(false, 'too-short', durMs); return; }
+                done(true, '', durMs);
+            }).catch(function () {
+                if (ctx && ctx.close) { try { ctx.close(); } catch (e) { } }
+                done(false, 'undecodable', 0);
+            });
+        });
+    }
+
     function sendAudio(blob) {
+        if (!blob || !blob.size) {
+            uploading = false;
+            setListening(false);
+            voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', { code: 'recorder-empty', transcript: '' });
+            return;
+        }
+        setMicNote('بفحص التسجيل…');
+        validateRecording(blob).then(function (info) {
+            setMicNote('');
+            if (!info.ok) {
+                uploading = false;
+                setListening(false);
+                var where = info.durMs + 'ms/' + info.bytes + 'b/' + info.kind;
+                if (info.reason === 'too-short') {
+                    voiceError('التسجيل قصير أوي. دوس على المايك وقول المصروف كامل.', { code: 'rec-too-short · ' + where, transcript: '' });
+                } else {
+                    voiceError('المتصفح مسجلش صوت سليم المرة دي. دوس على المايك تاني، أو اكتب المصروف بنفسك تحت.', {
+                        code: 'rec-' + info.reason + ' · ' + where,
+                        transcript: '',
+                        retry: function () { sendAudio(blob); }
+                    });
+                }
+                return;
+            }
+            sendAudioValidated(blob, info);
+        });
+    }
+
+    function sendAudioValidated(blob, recInfo) {
         if (!blob || !blob.size) {
             uploading = false;
             setListening(false);
@@ -2807,7 +2876,7 @@
             return;
         }
         uploading = true;
-        sttStage = '';
+        sttStage = recInfo ? ('rec:' + recInfo.durMs + 'ms/' + recInfo.bytes + 'b/' + recInfo.kind) : '';
         setStopping('tap');
         $('voiceLiveText').textContent = 'ببعت الصوت… بستنى النص.';
         $('voiceHint').textContent = 'ثانية واحدة…';
@@ -3356,7 +3425,7 @@
             return;
         }
 
-        recognition.lang = 'ar-EG';
+        recognition.lang = currentLang() === 'en' ? 'en-US' : 'ar-EG';
         recognition.interimResults = true;
         recognition.continuous = false;
         recognition.maxAlternatives = 1;

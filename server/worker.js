@@ -230,14 +230,18 @@ export default {
         if (!buffer || buffer.byteLength === 0) return jsonResponse({ error: 'empty-body' }, 400, origin);
         if (buffer.byteLength > MAX_BYTES) return jsonResponse({ error: 'too-large' }, 413, origin);
 
+        /* اللغة: ar أو en من الصفحة، وغير كده بنسيب الموديل يكتشفها لوحده */
+        const langParam = (url.searchParams.get('lang') || request.headers.get('x-masareef-lang') || 'auto').toLowerCase();
+        const params = {
+            audio: toBase64(new Uint8Array(buffer)),
+            task: 'transcribe',
+            vad_filter: true
+        };
+        if (langParam === 'ar' || langParam === 'en') params.language = langParam;
+
         let result;
         try {
-            result = await env.AI.run(MODEL, {
-                audio: toBase64(new Uint8Array(buffer)),
-                task: 'transcribe',
-                language: 'ar',
-                vad_filter: true
-            });
+            result = await env.AI.run(MODEL, params);
         } catch (error) {
             const kind = classifyAiError(error);
             const detail = String((error && error.message) || error).slice(0, 200);
@@ -248,6 +252,6 @@ export default {
 
         const text = (result && result.text ? String(result.text) : '').trim();
         /* مش بنسجل الصوت ولا النص في اللوجز، بنرجع بس الحجم */
-        return jsonResponse({ text, bytes: buffer.byteLength }, 200, origin);
+        return jsonResponse({ text, lang: params.language || 'auto', bytes: buffer.byteLength }, 200, origin);
     }
 };
