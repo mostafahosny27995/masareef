@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v53';
+    var BUILD = 'v54';
 
     /* ---------------- helpers ---------------- */
 
@@ -2513,9 +2513,17 @@
 
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     var recognition = null;
-    var listening = false;
+    var listening = false;      /* المايك شغال فعلاً */
+    var starting = false;       /* اتضغط عليه وبنستنى إنه يبدأ */
+    var stopping = false;       /* اتطلب وقف وبنستنى النتيجة */
+    var userStopped = false;
     var finalText = '';
     var errored = false;
+    var silenceTimer = null;
+    var maxTimer = null;
+    var NO_SPEECH_MS = 8000;    /* مفيش كلام خالص من أول التسجيل */
+    var SILENCE_MS = 5000;      /* سكوت بعد آخر كلام */
+    var MAX_MS = 20000;         /* أقصى مدة تسجيل */
 
     function voiceError(message, transcript) {
         var box = $('voiceError');
@@ -2542,10 +2550,39 @@
         box.textContent = '';
     }
 
+    function clearVoiceTimers() {
+        if (silenceTimer) {
+            clearTimeout(silenceTimer);
+            silenceTimer = null;
+        }
+        if (maxTimer) {
+            clearTimeout(maxTimer);
+            maxTimer = null;
+        }
+    }
+
+    function armSilence(ms) {
+        if (silenceTimer) clearTimeout(silenceTimer);
+        silenceTimer = setTimeout(function () {
+            silenceTimer = null;
+            stopVoice('silence');
+        }, ms);
+    }
+
+    function armMax() {
+        if (maxTimer) clearTimeout(maxTimer);
+        maxTimer = setTimeout(function () {
+            maxTimer = null;
+            stopVoice('max');
+        }, MAX_MS);
+    }
+
     function setListening(on) {
         listening = on;
-        $('micBtn').classList.toggle('is-listening', on);
-        $('micBtn').setAttribute('aria-label', on ? 'وقف التسجيل' : 'سجّل مصروف بالصوت');
+        var btn = $('micBtn');
+        btn.classList.toggle('is-listening', on);
+        btn.classList.remove('is-stopping');
+        btn.setAttribute('aria-label', on ? 'وقف التسجيل' : 'سجّل مصروف بالصوت');
         $('voiceLive').hidden = !on;
         if (on) {
             $('voiceLiveText').textContent = 'بسمعك… قول المصروف.';
@@ -2555,31 +2592,43 @@
         }
     }
 
-    function errorMessageFor(code) {
-        switch (code) {
-            case 'not-allowed':
-            case 'service-not-allowed':
-                return 'المايك مرفوض من المتصفح. من إعدادات الموقع في المتصفح، اسمح باستخدام المايك وجرب تاني.';
-            case 'no-speech':
-                return 'ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.';
-            case 'audio-capture':
-                return 'مفيش مايك متاح على الجهاز ده. اكتب المصروف بنفسك تحت.';
-            case 'network':
-                return 'التعرف على الصوت محتاج إنترنت. اتأكد من الاتصال وجرب تاني.';
-            case 'language-not-supported':
-                return 'التعرف على العربي مش متاح على الجهاز ده. اكتب المصروف بنفسك تحت.';
-            default:
-                return 'حصلت مشكلة في التسجيل. جرب تاني، أو اكتب المصروف بنفسك تحت.';
+    /* الحالة اللي بين الوقف والنتيجة: المايك بيبطّل، بس لسه بنستنى النص */
+    function setStopping(reason) {
+        var btn = $('micBtn');
+        btn.classList.remove('is-listening');
+        btn.classList.add('is-stopping');
+        btn.setAttribute('aria-label', 'سجّل مصروف بالصوت');
+        $('voiceLive').hidden = false;
+        if (reason === 'max') {
+            $('voiceLiveText').textContent = 'وصلنا أقصى مدة… بقرأ اللي قلته.';
+        } else if (reason === 'silence') {
+            $('voiceLiveText').textContent = 'سكتّ… بقرأ اللي قلته.';
+        } else {
+            $('voiceLiveText').textContent = 'بطّلت التسجيل… بقرأ اللي قلته.';
+        }
+        $('voiceHint').textContent = 'بستنى النتيجة…';
+    }
+
+    function stopVoice(reason) {
+        if (stopping) return;
+        if (!starting && !listening) return;
+        stopping = true;
+        if (reason === 'tap') userStopped = true;
+        clearVoiceTimers();
+        setStopping(reason);
+        try {
+            recognition.stop();
+        } catch (error) {
+            /* لسه بيبدأ، هنوقفه أول ما يبدأ في onstart */
         }
     }
 
     function startVoice() {
-        if (listening) {
-            if (recognition) {
-                try { recognition.stop(); } catch (error) { /* ignore */ }
-            }
+        if (starting || listening) {
+            stopVoice('tap');
             return;
         }
+        if (stopping) return;
 
         clearVoiceError();
 
@@ -2594,6 +2643,7 @@
 
         finalText = '';
         errored = false;
+        userStopped = false;
         try {
             recognition = new SpeechRecognition();
         } catch (error) {
@@ -2603,11 +2653,18 @@
 
         recognition.lang = 'ar-EG';
         recognition.interimResults = true;
-        recognition.continuous = false;
+        recognition.continuous = true;
         recognition.maxAlternatives = 1;
 
         recognition.onstart = function () {
+            starting = false;
+            if (stopping) {
+                try { recognition.stop(); } catch (error) { /* ignore */ }
+                return;
+            }
             setListening(true);
+            armSilence(NO_SPEECH_MS);
+            armMax();
         };
 
         recognition.onresult = function (event) {
@@ -2620,33 +2677,54 @@
                     interim += result[0].transcript;
                 }
             }
-            if (interim) $('voiceLiveText').textContent = '«' + interim.trim() + '»';
-            else if (finalText) $('voiceLiveText').textContent = '«' + finalText.trim() + '»';
+            var shown = interim ? interim.trim() : finalText.trim();
+            if (shown && !stopping) {
+                $('voiceLiveText').textContent = '«' + shown + '»';
+                armSilence(SILENCE_MS);
+            }
         };
 
         recognition.onerror = function (event) {
             errored = true;
-            if (event.error === 'aborted') return;
+            clearVoiceTimers();
+            starting = false;
+            stopping = false;
             setListening(false);
+            if (event.error === 'aborted') return;
             voiceError(errorMessageFor(event.error));
         };
 
         recognition.onend = function () {
+            clearVoiceTimers();
+            starting = false;
+            stopping = false;
             setListening(false);
             var text = finalText.trim();
             finalText = '';
-            if (errored || !text) return;
+            if (errored) {
+                errored = false;
+                return;
+            }
+            if (!text) {
+                if (userStopped) voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.');
+                return;
+            }
+            userStopped = false;
             handleTranscript(text);
         };
 
+        starting = true;
+        setListening(true);
+        armMax();
         try {
             recognition.start();
         } catch (error) {
+            clearVoiceTimers();
+            starting = false;
             setListening(false);
             voiceError('المايك مشغول أو مش متاح دلوقتي. جرب تاني بعد لحظة.');
         }
     }
-
     function handleTranscript(text) {
         var parsed = P.parseExpense(text, { today: P.todayISO() });
         if (parsed.ok) {
@@ -2670,7 +2748,17 @@
             transcript: parsed.transcript,
             editId: editId || null
         };
-        $('sheetHeard').textContent = editId ? 'بتعدّل: «' + parsed.title + '»' : '«' + parsed.transcript + '»';
+        if (editId) {
+            $('heardField').hidden = true;
+            $('sheetHeard').hidden = false;
+            $('sheetHeard').textContent = 'بتعدّل: «' + parsed.title + '»';
+        } else {
+            $('sheetHeard').hidden = true;
+            $('heardField').hidden = false;
+            $('sheetHeardInput').value = parsed.transcript || '';
+            setHeardHint('');
+            fitHeardInput();
+        }
         $('sheetSave').textContent = editId ? 'احفظ التعديل' : 'احفظ المصروف';
         $('sheetAmount').value = String(parsed.amount);
         $('sheetName').value = parsed.title;
@@ -2681,6 +2769,47 @@
         setTimeout(function () {
             $('sheetAmount').focus();
         }, 60);
+    }
+
+    /* الكلام اللي اتسمع: بنعرضه كبير وواضح ونقدر نعدّله قبل الحفظ */
+    var heardTimer = null;
+
+    function setHeardHint(text) {
+        var hint = $('heardHint');
+        hint.textContent = text || '';
+        hint.hidden = !text;
+    }
+
+    function fitHeardInput() {
+        var box = $('sheetHeardInput');
+        box.style.height = 'auto';
+        box.style.height = Math.max(box.scrollHeight, 54) + 'px';
+    }
+
+    function applyHeardEdit() {
+        heardTimer = null;
+        if (!sheetState || sheetState.editId) return;
+        var text = $('sheetHeardInput').value.trim();
+        if (!text) {
+            setHeardHint('اكتب اللي سمعته، أو اقفل واكتب المصروف من الفورم.');
+            return;
+        }
+        var parsed = P.parseExpense(text, { today: P.todayISO() });
+        if (!parsed.ok) {
+            setHeardHint('مش لاقي مبلغ في الكلام ده. صحّح الكلام أو اكتب المبلغ بنفسك.');
+            return;
+        }
+        setHeardHint('');
+        sheetState.amount = parsed.amount;
+        sheetState.name = parsed.title;
+        sheetState.cat = parsed.cat;
+        sheetState.fixed = parsed.fixed;
+        sheetState.day = parsed.day;
+        sheetState.transcript = parsed.transcript;
+        $('sheetAmount').value = String(parsed.amount);
+        $('sheetName').value = parsed.title;
+        $('sheetDay').textContent = 'التاريخ: ' + dayLabel(parsed.day) + (parsed.fixed ? ' · هيتحسب ضمن الفواتير والاشتراكات' : '');
+        renderSheetChips();
     }
 
     function openEdit(id) {
@@ -2873,6 +3002,12 @@
         });
 
         $('micBtn').addEventListener('click', startVoice);
+
+        $('sheetHeardInput').addEventListener('input', function () {
+            fitHeardInput();
+            if (heardTimer) clearTimeout(heardTimer);
+            heardTimer = setTimeout(applyHeardEdit, 220);
+        });
 
         $('sheetClose').addEventListener('click', closeSheet);
         $('sheetCancel').addEventListener('click', closeSheet);

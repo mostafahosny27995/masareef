@@ -43,9 +43,9 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 </style>
-<link rel="stylesheet" href="./styles.css?v=53">
-<script src="./parser.js?v=53" defer></script>
-<script src="./app.js?v=53" defer></script>
+<link rel="stylesheet" href="./styles.css?v=54">
+<script src="./parser.js?v=54" defer></script>
+<script src="./app.js?v=54" defer></script>
 </head>
 <body>
 <div class="page">
@@ -147,6 +147,7 @@
             <section class="card voice-card" aria-label="تسجيل مصروف بالصوت" data-pane="home">
                 <div class="voice-top">
                     <button id="micBtn" class="mic-btn" type="button" aria-label="سجّل مصروف بالصوت">
+                        <span class="mic-stop" aria-hidden="true"></span>
                         <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
                             <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
                             <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
@@ -457,7 +458,13 @@
             </button>
         </div>
 
-        <p id="sheetHeard" class="heard"></p>
+        <label id="heardField" class="field" hidden>
+            <span class="field-label">اللي سمعته</span>
+            <textarea id="sheetHeardInput" class="heard-input" rows="2" dir="auto" placeholder="مثلاً: صرفت ٣٠٠ بنزين"></textarea>
+            <span id="heardHint" class="heard-hint" hidden></span>
+        </label>
+
+        <p id="sheetHeard" class="heard" hidden></p>
 
         <div class="sheet-amount">
             <input id="sheetAmount" class="amount-input sheet-amount-input" dir="ltr" inputmode="decimal" aria-label="المبلغ">

@@ -740,6 +740,30 @@ bdi {
     animation-delay: 0.9s;
 }
 
+/* مربع الإيقاف اللي يبان مكان المايك وهو بيسجّل */
+.mic-stop {
+    display: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    background: #fff;
+}
+
+.mic-btn.is-listening .mic-stop {
+    display: block;
+}
+
+.mic-btn.is-listening > svg {
+    display: none;
+}
+
+.mic-btn.is-stopping {
+    color: var(--cream);
+    background: linear-gradient(160deg, #3b2b24, #241c19);
+    opacity: 0.72;
+    cursor: progress;
+}
+
 @keyframes ring {
     0% {
         transform: scale(1);
@@ -1745,6 +1769,40 @@ bdi {
     margin-bottom: 12px;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+
+/* الكلام اللي اتسمع: كبير وواضح وقابل للتعديل قبل الحفظ */
+.heard-input {
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    padding: 12px 14px;
+    border: 1.5px solid rgba(201, 162, 77, 0.45);
+    border-radius: 14px;
+    background: var(--gold-soft);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.65;
+    text-align: right;
+    resize: none;
+    overflow: hidden;
+}
+
+.heard-input:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(201, 162, 77, 0.18);
+}
+
+.heard-hint {
+    display: block;
+    margin-top: 7px;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.55;
+    color: var(--red);
 }
 
 .sheet-amount {
