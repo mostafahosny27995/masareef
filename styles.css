@@ -852,6 +852,18 @@ bdi {
     cursor: pointer;
 }
 
+/* اسم الخطأ الحقيقي تحت الرسالة، بخط صغير عشان نعرف السبب من صورة شاشة */
+.voice-code {
+    display: block;
+    margin-top: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+    direction: ltr;
+    text-align: left;
+    letter-spacing: 0.02em;
+}
+
 .divider {
     display: flex;
     align-items: center;

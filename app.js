@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v55';
+    var BUILD = 'v56';
 
     /* ---------------- helpers ---------------- */
 
@@ -2523,29 +2523,33 @@
     var silenceTimer = null;
     var maxTimer = null;
     var stopReason = '';
-    var NO_SPEECH_MS = 8000;    /* مفيش كلام خالص من أول التسجيل */
-    var SILENCE_MS = 5000;      /* سكوت بعد آخر كلام */
-    var MAX_MS = 20000;         /* أقصى مدة تسجيل */
+    var micIssue = null;        /* سبب فشل طلب المايك من getUserMedia */
+    var heldStream = null;      /* ستريم ماسك المايك لو لسه ما اتقفلش */
+    var retried = false;        /* جربنا تاني تلقائي مرة واحدة؟ */
+    var NO_SPEECH_MS = 8000;
+    var SILENCE_MS = 5000;
+    var MAX_MS = 20000;
     var APP_DOWNLOAD = './masareef-latest.apk';
 
-    function voiceError(message, transcript, withAppLink) {
+    function voiceError(message, options) {
+        options = options || {};
         var box = $('voiceError');
         box.textContent = '';
         box.hidden = false;
         box.appendChild(document.createTextNode(message + ' '));
-        if (transcript) {
+        if (options.transcript) {
             var link = document.createElement('button');
             link.type = 'button';
             link.className = 'link-btn';
             link.textContent = 'افتح الفورم واكتبه بنفسك';
             link.addEventListener('click', function () {
-                $('nameInput').value = transcript;
+                $('nameInput').value = options.transcript;
                 $('amountInput').focus();
                 box.hidden = true;
             });
             box.appendChild(link);
         }
-        if (withAppLink) {
+        if (options.app) {
             var appLink = document.createElement('button');
             appLink.type = 'button';
             appLink.className = 'link-btn';
@@ -2554,6 +2558,12 @@
                 window.location.href = APP_DOWNLOAD;
             });
             box.appendChild(appLink);
+        }
+        if (options.code) {
+            var code = document.createElement('span');
+            code.className = 'voice-code';
+            code.textContent = options.code;
+            box.appendChild(code);
         }
     }
 
@@ -2605,7 +2615,6 @@
         }
     }
 
-    /* الحالة اللي بين الوقف والنتيجة: المايك بيبطّل، بس لسه بنستنى النص */
     function setStopping(reason) {
         var btn = $('micBtn');
         btn.classList.remove('is-listening');
@@ -2620,6 +2629,35 @@
             $('voiceLiveText').textContent = 'بطّلت التسجيل… بقرأ اللي قلته.';
         }
         $('voiceHint').textContent = 'بستنى النتيجة…';
+    }
+
+    /* بنقفل أي جلسة قديمة الأول عشان ما تفضلش ماسكة المايك */
+    function releasePreviousRecognition() {
+        if (heldStream) {
+            try {
+                heldStream.getTracks().forEach(function (track) { track.stop(); });
+            } catch (error) { /* ignore */ }
+            heldStream = null;
+        }
+        if (!recognition) return;
+        try {
+            recognition.onstart = null;
+            recognition.onresult = null;
+            recognition.onerror = null;
+            recognition.onend = null;
+            recognition.abort();
+        } catch (error) { /* ignore */ }
+        recognition = null;
+    }
+
+    function resetAttemptState() {
+        clearVoiceTimers();
+        starting = false;
+        stopping = false;
+        finalText = '';
+        interimText = '';
+        errored = false;
+        stopReason = '';
     }
 
     function stopVoice(reason) {
@@ -2637,37 +2675,70 @@
         }
     }
 
-    /* رسالة لكل سبب فشل حقيقي، بدل ما يفضل ساكت من غير تفسير */
-    function micErrorMessage(error) {
-        var name = (error && error.name) || '';
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
-            return 'المتصفح رافض المايك. اضغط على علامة القفل جنب اللينك، اسمح بالمايك، وجرب تاني.';
+    /* كل سبب فشل ليه رسالة واسم خطأ بنفسه، عشان نعرف المشكلة من صورة شاشة */
+    function micErrorInfo(error) {
+        var name = (error && error.name) || 'UnknownError';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            return {
+                text: 'المتصفح مش سامح للموقع يستخدم المايك. اضغط على أيقونة الإعدادات أو علامة القفل جنب عنوان الموقع فوق، اختار «الأذونات» Permissions، فعّل «المايك» Microphone، ارجع للصفحة واعمل تحديث، وبعدين دوس على المايك تاني.',
+                code: name,
+                app: false,
+                blocked: true
+            };
+        }
+        if (name === 'SecurityError') {
+            return {
+                text: 'المتصفح رافض المايك لأسباب أمان. اتأكد إن الموقع فاتح على https وإن إعدادات المتصفح مش ممانعة المايك.',
+                code: name,
+                app: true,
+                blocked: true
+            };
         }
         if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-            return 'مفيش مايك متاح على الجهاز ده.';
+            return {
+                text: 'المتصفح مش لاقي مايك متاح دلوقتي، وغالبًا تطبيق تاني ماسك المايك. اقفل أي تطبيق بيستخدم المايك وجرب تاني.',
+                code: name,
+                app: true,
+                blocked: false
+            };
         }
-        if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
-            return 'المايك مشغول بتطبيق تاني. اقفله وجرب تاني.';
+        if (name === 'NotReadableError' || name === 'TrackStartError') {
+            return {
+                text: 'المايك موجود بس المتصفح مش قادر يقرأ منه، غالبًا تطبيق تاني شغال عليه. اقفله وجرب تاني.',
+                code: name,
+                app: true,
+                blocked: false
+            };
         }
-        return 'مش قادر أوصل للمايك. اتأكد إن المتصفح مسموح له بالمايك وجرب تاني.';
+        if (name === 'AbortError') {
+            return { text: 'تشغيل المايك اتلغى قبل ما يبدأ. جرب تاني.', code: name, app: false, blocked: false };
+        }
+        if (name === 'OverconstrainedError') {
+            return { text: 'المايك مش مطابق للمطلوب. جرب تاني أو استخدم التطبيق.', code: name, app: true, blocked: false };
+        }
+        return { text: 'مش قادر أشغل المايك. جرب تاني، ولو نفس الحكاية حصلت استخدم التطبيق.', code: name, app: true, blocked: false };
     }
 
     function errorMessageFor(code) {
         switch (code) {
             case 'not-allowed':
-                return { text: 'المتصفح رفض المايك. اضغط على علامة القفل جنب اللينك، اسمح بالمايك، وجرب تاني.', app: false };
+                return {
+                    text: 'المتصفح مش سامح للموقع يستخدم المايك. اضغط على أيقونة الإعدادات أو علامة القفل جنب عنوان الموقع، اختار «الأذونات»، فعّل «المايك»، واعمل تحديث للصفحة.',
+                    code: code,
+                    app: false
+                };
             case 'service-not-allowed':
-                return { text: 'المتصفح مش سامح لخدمة التعرف على الصوت تشتغل. جرّب الصوت من التطبيق.', app: true };
+                return { text: 'المتصفح مش سامح لخدمة التعرف على الصوت تشتغل. جرّب الصوت من التطبيق.', code: code, app: true };
             case 'no-speech':
-                return { text: 'ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', app: false };
+                return { text: 'ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', code: code, app: false };
             case 'audio-capture':
-                return { text: 'مفيش مايك متاح على الجهاز ده. اكتب المصروف بنفسك تحت.', app: false };
+                return { text: 'المتصفح بدأ التعرف بس مش قادر يوصل للمايك. غالبًا مايك تاني شغال أو إذن المايك مش متظبط للجهاز.', code: code, app: true };
             case 'network':
-                return { text: 'خدمة التعرف على الصوت في المتصفح مش واصلة للإنترنت. التطبيق بيستخدم خدمة الصوت اللي جوه الموبايل، فجرّبه من هناك.', app: true };
+                return { text: 'خدمة التعرف على الصوت في المتصفح مش واصلة للإنترنت. التطبيق بيستخدم خدمة الصوت اللي جوه الموبايل، فجرّبه من هناك.', code: code, app: true };
             case 'language-not-supported':
-                return { text: 'التعرف على العربي مش متاح على الجهاز ده. جرّب الصوت من التطبيق.', app: true };
+                return { text: 'التعرف على العربي مش متاح على الجهاز ده. جرّب الصوت من التطبيق.', code: code, app: true };
             default:
-                return { text: 'حصلت مشكلة في التسجيل (' + (code || 'unknown') + '). جرب تاني، أو اكتب المصروف بنفسك تحت.', app: true };
+                return { text: 'حصلت مشكلة في التسجيل. جرب تاني أو استخدم التطبيق.', code: code || 'unknown', app: true };
         }
     }
 
@@ -2680,44 +2751,92 @@
 
         clearVoiceError();
         stopReason = '';
+        micIssue = null;
 
         if (!window.isSecureContext) {
-            voiceError('الإدخال بالصوت محتاج الموقع يفتح على https. افتح اللينك المباشر للموقع وجرب تاني، أو اكتب المصروف بنفسك.');
+            voiceError('الإدخال بالصوت محتاج الموقع يفتح على https. افتح اللينك المباشر للموقع وجرب تاني، أو اكتب المصروف بنفسك.', { code: 'insecure-context' });
             return;
         }
         if (!SpeechRecognition) {
-            voiceError('المتصفح ده مش بيدعم الإدخال بالصوت. جرّب Chrome على أندرويد، أو استخدم التطبيق، أو اكتب المصروف بنفسك تحت.', '', true);
+            voiceError('المتصفح ده مش بيدعم الإدخال بالصوت. جرّب Chrome على أندرويد، أو استخدم التطبيق، أو اكتب المصروف بنفسك تحت.', { code: 'unsupported', app: true });
             return;
         }
 
+        retried = false;
         starting = true;
         setListening(true);
         armMax();
-        askForMicThenStart();
+        prepareAndStart();
     }
 
-    /* بنطلب المايك الأول بـ getUserMedia عشان الإذن يظهر كمشكلة واضحة،
-       وبعدها نشغل التعرف. من غير الخطوة دي Chrome على أندرويد بيسكت من غير سبب. */
-    function askForMicThenStart() {
+    /* لو الإذن متسجل قبل كده بنروح للتعرف على طول من غير ما نسأل تاني */
+    function queryMicPermission() {
+        if (!navigator.permissions || !navigator.permissions.query) {
+            return Promise.resolve('unknown');
+        }
+        try {
+            return navigator.permissions.query({ name: 'microphone' }).then(function (status) {
+                return status.state;
+            }).catch(function () {
+                return 'unknown';
+            });
+        } catch (error) {
+            return Promise.resolve('unknown');
+        }
+    }
+
+    function failWith(info) {
+        resetAttemptState();
+        setListening(false);
+        voiceError(info.text, { code: info.code, app: info.app });
+    }
+
+    function prepareAndStart() {
+        releasePreviousRecognition();
         var devices = navigator.mediaDevices;
         if (!devices || !devices.getUserMedia) {
+            micIssue = { text: 'المتصفح ده مش بيسمح بطلب المايك من الصفحة. جرّب الصوت من التطبيق.', code: 'no-getUserMedia', app: true, blocked: false };
             beginRecognition();
             return;
         }
+        queryMicPermission().then(function (state) {
+            if (!starting) return;
+            if (state === 'granted') {
+                /* الإذن متسجل: مفيش داعي نطلب المايك تاني ولا نسأل المستخدم */
+                beginRecognition();
+                return;
+            }
+            if (state === 'denied') {
+                micIssue = micErrorInfo({ name: 'NotAllowedError' });
+                failWith(micIssue);
+                return;
+            }
+            requestMic();
+        }).catch(function () {
+            requestMic();
+        });
+    }
+
+    function requestMic() {
+        var devices = navigator.mediaDevices;
         devices.getUserMedia({ audio: true }).then(function (stream) {
+            heldStream = stream;
             try {
                 stream.getTracks().forEach(function (track) { track.stop(); });
             } catch (error) { /* ignore */ }
-            if (!starting || stopping) {
-                if (stopping) beginRecognition();
-                return;
-            }
+            heldStream = null;
+            if (!starting && !stopping) return;
             beginRecognition();
         }).catch(function (error) {
-            clearVoiceTimers();
-            starting = false;
-            setListening(false);
-            voiceError(micErrorMessage(error), '', true);
+            var info = micErrorInfo(error);
+            micIssue = info;
+            if (info.blocked) {
+                failWith(info);
+                return;
+            }
+            /* مش مشكلة إذن: بنجرب التعرف برضه، ولو فشل بنقول السبب الحقيقي */
+            if (!starting && !stopping) return;
+            beginRecognition();
         });
     }
 
@@ -2725,14 +2844,13 @@
         finalText = '';
         interimText = '';
         errored = false;
-        userStopped = userStopped || false;
         try {
             recognition = new SpeechRecognition();
         } catch (error) {
             clearVoiceTimers();
             starting = false;
             setListening(false);
-            voiceError('مش قادر أشغل المايك على المتصفح ده. اكتب المصروف بنفسك تحت.');
+            voiceError('مش قادر أشغل التعرف على الصوت على المتصفح ده. استخدم التطبيق أو اكتب المصروف بنفسك تحت.', { code: 'constructor-failed', app: true });
             return;
         }
 
@@ -2765,9 +2883,12 @@
             }
             if (interim) interimText = interim;
             var shown = interim ? interim.trim() : finalText.trim();
-            if (shown && !stopping) {
-                $('voiceLiveText').textContent = '«' + shown + '»';
-                armSilence(SILENCE_MS);
+            if (shown) {
+                micIssue = null;
+                if (!stopping) {
+                    $('voiceLiveText').textContent = '«' + shown + '»';
+                    armSilence(SILENCE_MS);
+                }
             }
         };
 
@@ -2776,10 +2897,34 @@
             starting = false;
             stopping = false;
             setListening(false);
+            if ((event.error === 'aborted' || event.error === 'audio-capture') && !retried && !userStopped) {
+                /* المايك كان مشغول أو اتلغى: بنجرب مرة تانية لوحدينا بدل ما نقفلها في وشه */
+                retried = true;
+                clearVoiceTimers();
+                finalText = '';
+                interimText = '';
+                errored = false;
+                stopping = false;
+                starting = true;
+                setListening(true);
+                setTimeout(function () {
+                    if (!starting) return;
+                    beginRecognition();
+                }, 700);
+                return;
+            }
             if (event.error === 'aborted') return;
             errored = true;
             var info = errorMessageFor(event.error);
-            voiceError(info.text, '', info.app);
+            var code = micIssue ? (micIssue.code + ' · ' + info.code) : info.code;
+            var text = info.text;
+            var withApp = info.app;
+            if (micIssue && (event.error === 'audio-capture' || event.error === 'not-allowed')) {
+                text = micIssue.text;
+                withApp = micIssue.app;
+            }
+            voiceError(text, { code: code, app: withApp });
+            micIssue = null;
         };
 
         recognition.onend = function () {
@@ -2799,15 +2944,20 @@
                 return;
             }
             if (!text) {
-                if (reason === 'silence' || reason === 'max') {
-                    voiceError('التسجيل وقف من غير ما يسمع كلام. قرّب من المايك وقول المصروف، أو جرّب الصوت من التطبيق.', '', true);
+                if (micIssue) {
+                    voiceError(micIssue.text, { code: micIssue.code, app: micIssue.app });
+                } else if (reason === 'silence' || reason === 'max') {
+                    voiceError('التسجيل وقف من غير ما يسمع كلام. قرّب من المايك وقول المصروف، أو جرّب الصوت من التطبيق.', { code: reason === 'max' ? 'max-duration' : 'silence', app: true });
                 } else if (wasStopped) {
-                    voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.');
+                    voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', { code: 'stopped-no-result' });
                 } else {
-                    voiceError('المتصفح مسمعش أي كلام خالص. جرّب تاني، ولو نفس الحكاية حصلت يبقى الصوت في المتصفح مش شغال عندك، وجرّبه من التطبيق.', '', true);
+                    voiceError('المتصفح مسمعش أي كلام خالص. جرّب تاني، ولو نفس الحكاية حصلت يبقى الصوت في المتصفح مش شغال عندك، وجرّبه من التطبيق.', { code: 'ended-no-result', app: true });
                 }
+                micIssue = null;
                 return;
             }
+            micIssue = null;
+            releasePreviousRecognition();
             handleTranscript(text);
         };
 
@@ -2817,7 +2967,7 @@
             clearVoiceTimers();
             starting = false;
             setListening(false);
-            voiceError('المايك مشغول أو مش متاح دلوقتي. جرب تاني بعد لحظة.');
+            voiceError('المايك مشغول أو مش متاح دلوقتي. جرب تاني بعد لحظة.', { code: 'start-failed' });
         }
     }
     function handleTranscript(text) {
