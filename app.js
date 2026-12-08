@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v33';
+    var BUILD = 'v34';
 
     /* ---------------- helpers ---------------- */
 
@@ -50,6 +50,38 @@
         var parts = String(iso || '').split('-').map(Number);
         if (!parts[1] || !parts[2]) return '';
         return parts[2] + ' ' + MONTHS[parts[1] - 1];
+    }
+
+
+    /* أيقونة صغيرة لكل كارت — نفس الحجم والمحاذاة في كل الأقسام */
+    var CARD_ICONS = {
+        'bills-card': '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3.2 2"/>',
+        'table-card': '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+        'split-card': '<path d="M20.8 15.4A9 9 0 1 1 8.6 3.2"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>',
+        'compare-card': '<path d="M22 6.5l-8.6 8.6-4.4-4.4L2 17.7"/><path d="M16.5 6.5H22v5.5"/>',
+        'review-card': '<path d="M21.5 11.2V12a9.5 9.5 0 1 1-5.6-8.7"/><path d="M21.5 4.5L12 14l-3-3"/>',
+        'budget-card': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.1"/>',
+        'recur-card': '<path d="M16.5 2.5l3.5 3.5-3.5 3.5"/><path d="M3.5 11V9.5a3.5 3.5 0 0 1 3.5-3.5h12.5"/><path d="M7.5 21.5L4 18l3.5-3.5"/><path d="M20.5 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4.5"/>',
+        'tg-card': '<path d="M21.5 2.5L10.8 13.2"/><path d="M21.5 2.5l-6.8 19-3.9-8.3L2.5 9.3l19-6.8z"/>',
+        'backup-card': '<path d="M20.5 15.5v3.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-3.5"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M12 15V2.5"/>',
+    };
+
+    function injectCardIcons() {
+        Object.keys(CARD_ICONS).forEach(function (cls) {
+            var card = document.querySelector('.' + cls);
+            if (!card) { return; }
+            var head = card.querySelector('.card-head');
+            if (!head || head.querySelector('.card-ico')) { return; }
+            var box = document.createElement('span');
+            box.className = 'card-ico';
+            box.setAttribute('aria-hidden', 'true');
+            box.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + CARD_ICONS[cls] + '</svg>';
+            head.insertBefore(box, head.firstChild);
+        });
+    }
+
+    function catEmoji(key) {
+        return catMeta(key).emoji || '';
     }
 
     function catMeta(key) {
@@ -460,10 +492,10 @@
             var catCell = makeCell('td-cat', 'cell');
             var cat = document.createElement('span');
             cat.className = 'cat';
-            var dot = document.createElement('span');
-            dot.className = 'dot';
-            dot.style.background = catMeta(item.cat).color;
-            cat.appendChild(dot);
+            var emo = document.createElement('span');
+            emo.className = 'cat-emoji';
+            emo.textContent = catEmoji(item.cat);
+            cat.appendChild(emo);
             cat.appendChild(document.createTextNode(catMeta(item.cat).label));
             catCell.appendChild(cat);
 
@@ -533,10 +565,10 @@
 
             var name = document.createElement('span');
             name.className = 'bd-name';
-            var dot = document.createElement('span');
-            dot.className = 'dot';
-            dot.style.background = row.color;
-            name.appendChild(dot);
+            var emo = document.createElement('span');
+            emo.className = 'cat-emoji';
+            emo.textContent = catEmoji(row.key);
+            name.appendChild(emo);
             name.appendChild(document.createTextNode(row.label));
 
             var value = document.createElement('span');
@@ -613,10 +645,10 @@
 
             var name = document.createElement('span');
             name.className = 'bd-name';
-            var dot = document.createElement('span');
-            dot.className = 'dot';
-            dot.style.background = row.color;
-            name.appendChild(dot);
+            var emo = document.createElement('span');
+            emo.className = 'cat-emoji';
+            emo.textContent = catEmoji(row.key);
+            name.appendChild(emo);
             name.appendChild(document.createTextNode(row.label));
 
             var value = document.createElement('span');
@@ -841,10 +873,10 @@
 
             var name = document.createElement('span');
             name.className = 'cd-name';
-            var dot = document.createElement('span');
-            dot.className = 'dot';
-            dot.style.background = meta.color;
-            name.appendChild(dot);
+            var emo = document.createElement('span');
+            emo.className = 'cat-emoji';
+            emo.textContent = catEmoji(row.key);
+            name.appendChild(emo);
             name.appendChild(document.createTextNode(meta.label));
 
             var delta = document.createElement('span');
@@ -1240,7 +1272,7 @@
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'chip' + (view.cat === category.key ? ' is-active' : '');
-            button.textContent = category.label;
+            button.textContent = category.emoji + ' ' + category.label;
             button.setAttribute('data-cat', category.key);
             catChips.appendChild(button);
         });
@@ -2330,7 +2362,7 @@
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'chip' + (sheetState.cat === category.key ? ' is-active' : '');
-            button.textContent = category.label;
+            button.textContent = category.emoji + ' ' + category.label;
             button.addEventListener('click', function () {
                 sheetState.cat = category.key;
                 renderSheetChips();
@@ -2938,6 +2970,7 @@
     /* ---------------- boot ---------------- */
 
     function boot() {
+        injectCardIcons();
         /* رقم النسخة بيتكتب من الجافاسكريبت — لو مش باين يبقى الكود القديم لسه شغال */
         var tag = $('buildTag');
         if (tag) {

@@ -11,16 +11,16 @@
     /* ---------------- categories ---------------- */
 
     var CATEGORIES = [
-        { key: 'food', label: 'أكل وشرب', color: '#E36D42' },
-        { key: 'transport', label: 'مواصلات', color: '#5C76AD' },
-        { key: 'bills', label: 'فواتير', color: '#D8B76A' },
-        { key: 'rent', label: 'إيجار', color: '#C95F5B' },
-        { key: 'subs', label: 'اشتراكات', color: '#706F9C' },
-        { key: 'health', label: 'صحة', color: '#D99091' },
-        { key: 'shopping', label: 'تسوق', color: '#987FA0' },
-        { key: 'fun', label: 'ترفيه', color: '#A8AF6D' },
-        { key: 'transfer', label: 'تحويل لشخص', color: '#4C9A93' },
-        { key: 'other', label: 'تاني', color: '#7F9C7D' }
+        { key: 'food', label: 'أكل وشرب', color: '#E36D42', emoji: '🍔' },
+        { key: 'transport', label: 'مواصلات', color: '#5C76AD', emoji: '🚗' },
+        { key: 'bills', label: 'فواتير', color: '#D8B76A', emoji: '🧾' },
+        { key: 'rent', label: 'إيجار', color: '#C95F5B', emoji: '🏠' },
+        { key: 'subs', label: 'اشتراكات', color: '#706F9C', emoji: '📱' },
+        { key: 'health', label: 'صحة', color: '#D99091', emoji: '💊' },
+        { key: 'shopping', label: 'تسوق', color: '#987FA0', emoji: '🛒' },
+        { key: 'fun', label: 'ترفيه', color: '#A8AF6D', emoji: '🎬' },
+        { key: 'transfer', label: 'تحويل لشخص', color: '#4C9A93', emoji: '💸' },
+        { key: 'other', label: 'تاني', color: '#7F9C7D', emoji: '✨' }
     ];
 
     /* الكلمات مكتوبة بعد التطبيع: ة→ه ، ى→ي ، أإآ→ا ، من غير تشكيل */

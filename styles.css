@@ -2022,3 +2022,33 @@ bdi {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* ===== أيقونة صغيرة في هيدر كل كارت ===== */
+.card-ico {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(36, 28, 25, 0.055);
+    color: var(--ink-2);
+    margin-inline-end: 11px;
+    margin-top: -1px;
+}
+
+.card-ico svg { display: block; }
+
+.card-head > .card-ico + div {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* ===== إيموجي التصنيف ===== */
+.cat-emoji {
+    font-size: 13px;
+    line-height: 1;
+    flex: none;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
