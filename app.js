@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v54';
+    var BUILD = 'v55';
 
     /* ---------------- helpers ---------------- */
 
@@ -2518,14 +2518,17 @@
     var stopping = false;       /* اتطلب وقف وبنستنى النتيجة */
     var userStopped = false;
     var finalText = '';
+    var interimText = '';
     var errored = false;
     var silenceTimer = null;
     var maxTimer = null;
+    var stopReason = '';
     var NO_SPEECH_MS = 8000;    /* مفيش كلام خالص من أول التسجيل */
     var SILENCE_MS = 5000;      /* سكوت بعد آخر كلام */
     var MAX_MS = 20000;         /* أقصى مدة تسجيل */
+    var APP_DOWNLOAD = './masareef-latest.apk';
 
-    function voiceError(message, transcript) {
+    function voiceError(message, transcript, withAppLink) {
         var box = $('voiceError');
         box.textContent = '';
         box.hidden = false;
@@ -2541,6 +2544,16 @@
                 box.hidden = true;
             });
             box.appendChild(link);
+        }
+        if (withAppLink) {
+            var appLink = document.createElement('button');
+            appLink.type = 'button';
+            appLink.className = 'link-btn';
+            appLink.textContent = 'نزّل التطبيق وقول المصروف بصوتك من هناك';
+            appLink.addEventListener('click', function () {
+                window.location.href = APP_DOWNLOAD;
+            });
+            box.appendChild(appLink);
         }
     }
 
@@ -2613,6 +2626,7 @@
         if (stopping) return;
         if (!starting && !listening) return;
         stopping = true;
+        stopReason = reason || 'tap';
         if (reason === 'tap') userStopped = true;
         clearVoiceTimers();
         setStopping(reason);
@@ -2620,6 +2634,40 @@
             recognition.stop();
         } catch (error) {
             /* لسه بيبدأ، هنوقفه أول ما يبدأ في onstart */
+        }
+    }
+
+    /* رسالة لكل سبب فشل حقيقي، بدل ما يفضل ساكت من غير تفسير */
+    function micErrorMessage(error) {
+        var name = (error && error.name) || '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+            return 'المتصفح رافض المايك. اضغط على علامة القفل جنب اللينك، اسمح بالمايك، وجرب تاني.';
+        }
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+            return 'مفيش مايك متاح على الجهاز ده.';
+        }
+        if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+            return 'المايك مشغول بتطبيق تاني. اقفله وجرب تاني.';
+        }
+        return 'مش قادر أوصل للمايك. اتأكد إن المتصفح مسموح له بالمايك وجرب تاني.';
+    }
+
+    function errorMessageFor(code) {
+        switch (code) {
+            case 'not-allowed':
+                return { text: 'المتصفح رفض المايك. اضغط على علامة القفل جنب اللينك، اسمح بالمايك، وجرب تاني.', app: false };
+            case 'service-not-allowed':
+                return { text: 'المتصفح مش سامح لخدمة التعرف على الصوت تشتغل. جرّب الصوت من التطبيق.', app: true };
+            case 'no-speech':
+                return { text: 'ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', app: false };
+            case 'audio-capture':
+                return { text: 'مفيش مايك متاح على الجهاز ده. اكتب المصروف بنفسك تحت.', app: false };
+            case 'network':
+                return { text: 'خدمة التعرف على الصوت في المتصفح مش واصلة للإنترنت. التطبيق بيستخدم خدمة الصوت اللي جوه الموبايل، فجرّبه من هناك.', app: true };
+            case 'language-not-supported':
+                return { text: 'التعرف على العربي مش متاح على الجهاز ده. جرّب الصوت من التطبيق.', app: true };
+            default:
+                return { text: 'حصلت مشكلة في التسجيل (' + (code || 'unknown') + '). جرب تاني، أو اكتب المصروف بنفسك تحت.', app: true };
         }
     }
 
@@ -2631,29 +2679,66 @@
         if (stopping) return;
 
         clearVoiceError();
+        stopReason = '';
 
         if (!window.isSecureContext) {
             voiceError('الإدخال بالصوت محتاج الموقع يفتح على https. افتح اللينك المباشر للموقع وجرب تاني، أو اكتب المصروف بنفسك.');
             return;
         }
         if (!SpeechRecognition) {
-            voiceError('المتصفح ده مش بيدعم الإدخال بالصوت. جرّب Chrome على أندرويد أو Safari على iPhone، أو اكتب المصروف بنفسك تحت.');
+            voiceError('المتصفح ده مش بيدعم الإدخال بالصوت. جرّب Chrome على أندرويد، أو استخدم التطبيق، أو اكتب المصروف بنفسك تحت.', '', true);
             return;
         }
 
+        starting = true;
+        setListening(true);
+        armMax();
+        askForMicThenStart();
+    }
+
+    /* بنطلب المايك الأول بـ getUserMedia عشان الإذن يظهر كمشكلة واضحة،
+       وبعدها نشغل التعرف. من غير الخطوة دي Chrome على أندرويد بيسكت من غير سبب. */
+    function askForMicThenStart() {
+        var devices = navigator.mediaDevices;
+        if (!devices || !devices.getUserMedia) {
+            beginRecognition();
+            return;
+        }
+        devices.getUserMedia({ audio: true }).then(function (stream) {
+            try {
+                stream.getTracks().forEach(function (track) { track.stop(); });
+            } catch (error) { /* ignore */ }
+            if (!starting || stopping) {
+                if (stopping) beginRecognition();
+                return;
+            }
+            beginRecognition();
+        }).catch(function (error) {
+            clearVoiceTimers();
+            starting = false;
+            setListening(false);
+            voiceError(micErrorMessage(error), '', true);
+        });
+    }
+
+    function beginRecognition() {
         finalText = '';
+        interimText = '';
         errored = false;
-        userStopped = false;
+        userStopped = userStopped || false;
         try {
             recognition = new SpeechRecognition();
         } catch (error) {
+            clearVoiceTimers();
+            starting = false;
+            setListening(false);
             voiceError('مش قادر أشغل المايك على المتصفح ده. اكتب المصروف بنفسك تحت.');
             return;
         }
 
         recognition.lang = 'ar-EG';
         recognition.interimResults = true;
-        recognition.continuous = true;
+        recognition.continuous = false;
         recognition.maxAlternatives = 1;
 
         recognition.onstart = function () {
@@ -2673,10 +2758,12 @@
                 var result = event.results[i];
                 if (result.isFinal) {
                     finalText += result[0].transcript;
+                    interimText = '';
                 } else {
                     interim += result[0].transcript;
                 }
             }
+            if (interim) interimText = interim;
             var shown = interim ? interim.trim() : finalText.trim();
             if (shown && !stopping) {
                 $('voiceLiveText').textContent = '«' + shown + '»';
@@ -2685,13 +2772,14 @@
         };
 
         recognition.onerror = function (event) {
-            errored = true;
             clearVoiceTimers();
             starting = false;
             stopping = false;
             setListening(false);
             if (event.error === 'aborted') return;
-            voiceError(errorMessageFor(event.error));
+            errored = true;
+            var info = errorMessageFor(event.error);
+            voiceError(info.text, '', info.app);
         };
 
         recognition.onend = function () {
@@ -2699,23 +2787,30 @@
             starting = false;
             stopping = false;
             setListening(false);
-            var text = finalText.trim();
+            var text = (finalText || interimText).trim();
+            var reason = stopReason;
+            var wasStopped = userStopped;
             finalText = '';
+            interimText = '';
+            stopReason = '';
+            userStopped = false;
             if (errored) {
                 errored = false;
                 return;
             }
             if (!text) {
-                if (userStopped) voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.');
+                if (reason === 'silence' || reason === 'max') {
+                    voiceError('التسجيل وقف من غير ما يسمع كلام. قرّب من المايك وقول المصروف، أو جرّب الصوت من التطبيق.', '', true);
+                } else if (wasStopped) {
+                    voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.');
+                } else {
+                    voiceError('المتصفح مسمعش أي كلام خالص. جرّب تاني، ولو نفس الحكاية حصلت يبقى الصوت في المتصفح مش شغال عندك، وجرّبه من التطبيق.', '', true);
+                }
                 return;
             }
-            userStopped = false;
             handleTranscript(text);
         };
 
-        starting = true;
-        setListening(true);
-        armMax();
         try {
             recognition.start();
         } catch (error) {
