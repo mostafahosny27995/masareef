@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v44';
+    var BUILD = 'v45';
 
     /* ---------------- helpers ---------------- */
 
@@ -2995,7 +2995,7 @@
             var undoBtn = document.createElement('button');
             undoBtn.type = 'button';
             undoBtn.textContent = 'تراجع';
-            undoBtn.style.cssText = 'background:#c9a24d;color:#241c19;border:0;border-radius:999px;padding:8px 14px;' +
+            undoBtn.style.cssText = 'background:#e9c877;color:#241c19;border:0;border-radius:999px;padding:8px 14px;' +
                 'font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;';
             undoBtn.addEventListener('click', function () {
                 undoItems(undoIds);
