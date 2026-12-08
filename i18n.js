@@ -417,7 +417,29 @@
 "تسوق": "Shopping",
 "ترفيه": "Fun",
 "تحويل لشخص": "Transfer to someone",
-"أخرى": "Other"
+"أخرى": "Other",
+"تثبيت التطبيق": "Install the app",
+"على الآيفون": "On iPhone",
+"ثبّت مصاريف على شاشتك الرئيسية": "Add Masareef to your Home screen",
+"دوس مرتين وخلاص.": "Two taps and it is done.",
+"انت جوه تطبيق تاني": "You are inside another app",
+"افتح اللينك في Safari الأول": "Open the link in Safari first",
+"المتصفح اللي فاتح بيه اللينك ده مفيهوش «إضافة إلى الشاشة الرئيسية».": "The browser you opened this link in has no Add to Home Screen.",
+"في Safari، اتبع خطوتين التثبيت اللي تحت.": "Then follow the two install steps below in Safari.",
+"دوس على زر «مشاركة» في شريط Safari تحت": "Tap Share in Safari's bottom bar",
+"اختار «إضافة إلى الشاشة الرئيسية».": "Choose Add to Home Screen.",
+"طريقة التثبيت بالتفصيل": "Full install steps",
+"مشاركة": "Share",
+"إضافة إلى الشاشة الرئيسية": "Add to Home Screen",
+"افتح في Safari": "Open in Safari",
+"خطوات التثبيت على الآيفون": "Install steps for iPhone",
+"لو اللينك فاتح من واتساب أو انستجرام أو فيسبوك، مفيش «إضافة إلى الشاشة الرئيسية» جوه المتصفح ده. افتح اللينك في Safari الأول.": "If the link opened inside WhatsApp, Instagram or Facebook, that browser has no Add to Home Screen. Open it in Safari first.",
+"اختار «مشاركة» من القائمة.": "Choose Share from the menu.",
+"لف تحت في القائمة واختار «إضافة إلى الشاشة الرئيسية».": "Scroll down in the menu and choose Add to Home Screen.",
+"دوس «إضافة»، وهتلاقي مصاريف على الشاشة الرئيسية.": "Tap Add, and Masareef will be on your Home screen.",
+"على الأندرويد": "On Android",
+"من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».": "From the browser menu choose Install app or Add to Home screen.",
+"ارجع للتطبيق": "Back to the app"
 };
     var KEYS = Object.keys(MAP).sort(function (a, b) { return b.length - a.length; });
 

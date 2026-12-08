@@ -2475,3 +2475,113 @@ html[dir="ltr"] .install-btn { padding-inline: 10px; }
 /* ---------- month chevrons follow reading direction ---------- */
 html[dir="ltr"] #prevMonth svg,
 html[dir="ltr"] #nextMonth svg { transform: scaleX(-1); }
+
+/* ---------- install guide (iPhone) ---------- */
+.install-guide {
+    position: relative;
+    padding: 16px 16px 14px;
+}
+.ig-close {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(43, 43, 43, .06);
+    color: var(--ink, #2B2B2B);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+.ig-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-inline-end: 30px;
+}
+.ig-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: rgba(27, 156, 252, .1);
+}
+.ig-copy { min-width: 0; }
+.ig-steps {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.ig-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14.5px;
+    line-height: 1.65;
+}
+.ig-num {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: var(--ink, #2B2B2B);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+}
+.ig-text { min-width: 0; }
+.ig-text b { display: inline-flex; align-items: center; vertical-align: -5px; }
+.ig-arrow {
+    color: var(--accent, #E36D42);
+    margin-inline-start: 6px;
+    animation: ig-bounce 1.6s ease-in-out infinite;
+}
+@keyframes ig-bounce {
+    0%, 100% { transform: translateY(-2px); }
+    50% { transform: translateY(2px); }
+}
+.ig-more {
+    display: inline-block;
+    margin-top: 12px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--accent, #E36D42);
+    text-decoration: none;
+    border-bottom: 1px dashed currentColor;
+}
+html[dir="ltr"] .ig-head { flex-direction: row; }
+html[dir="ltr"] .ig-step { text-align: left; }
+
+/* ---------- install help page ---------- */
+.install-page {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 22px 16px 60px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.install-page h1 {
+    font-size: 22px;
+    margin: 0;
+}
+.install-page .card { padding: 16px; }
+.install-page .ig-steps { margin-top: 10px; }
+.install-page .back-link {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent, #E36D42);
+    text-decoration: none;
+}

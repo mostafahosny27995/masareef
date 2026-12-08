@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v69';
+    var BUILD = 'v70';
 
     /* ---------------- helpers ---------------- */
 
@@ -1322,6 +1322,92 @@
             btn.addEventListener('click', function () {
                 var pick = this.getAttribute('data-lang');
                 if (window.MasareefI18n) window.MasareefI18n.setLang(pick);
+            });
+        }
+    }
+
+
+    /* ---------------- دليل التثبيت على الآيفون ---------------- */
+
+    var INSTALL_HIDE_KEY = 'masareef-install-hide';
+
+    function isIOSDevice() {
+        var ua = navigator.userAgent || '';
+        if (/iPad|iPhone|iPod/.test(ua)) return true;
+        return navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1;
+    }
+
+    function isStandaloneApp() {
+        try {
+            if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+            if (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches) return true;
+        } catch (e) { }
+        return navigator.standalone === true;
+    }
+
+    /* جوه واتساب وانستجرام وفيسبوك: مفيش توكن Safari في الـ UA، والمتصفح ده مفيهوش إضافة للشاشة الرئيسية */
+    function isIOSInAppBrowser() {
+        var ua = navigator.userAgent || '';
+        if (!isIOSDevice()) return false;
+        if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)) return true;
+        return !/Safari\//.test(ua);
+    }
+
+    var IG_SAFARI_ICON = '<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">' +
+        '<circle cx="24" cy="24" r="22" fill="#1B9CFC"/>' +
+        '<circle cx="24" cy="24" r="20.5" fill="none" stroke="#fff" stroke-width="1.4" opacity=".65"/>' +
+        '<path d="M31.5 16.5 20.8 20.8 16.5 31.5 27.2 27.2Z" fill="#fff"/>' +
+        '<path d="M31.5 16.5 24 24 27.2 27.2Z" fill="#E8412F"/>' +
+        '</svg>';
+
+    var IG_MORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
+        '<circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/>' +
+        '<circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg>';
+
+    var IG_DOWN_ARROW = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' +
+        '<path d="M12 4v13M6 12.5 12 19l6-6.5" fill="none" stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    function igStep(html) {
+        var li = document.createElement('li');
+        li.className = 'ig-step';
+        li.innerHTML = html;
+        return li;
+    }
+
+    function bindInstallGuide() {
+        var card = $('installGuide');
+        if (!card) return;
+        var hidden = false;
+        try { hidden = localStorage.getItem(INSTALL_HIDE_KEY) === '1'; } catch (e) { }
+        if (hidden || isStandaloneApp() || !isIOSDevice()) { card.hidden = true; return; }
+
+        var inApp = isIOSInAppBrowser();
+        var steps = $('igSteps');
+        steps.innerHTML = '';
+
+        if (inApp) {
+            $('igEyebrow').textContent = 'انت جوه تطبيق تاني';
+            $('igTitle').textContent = 'افتح اللينك في Safari الأول';
+            $('igSub').textContent = 'المتصفح اللي فاتح بيه اللينك ده مفيهوش «إضافة إلى الشاشة الرئيسية».';
+            $('igIcon').innerHTML = IG_SAFARI_ICON;
+            steps.appendChild(igStep('<span class="ig-num">1</span><span class="ig-text">دوس على <b>' + IG_MORE_ICON + '</b> فوق واختار «فتح في Safari».</span>'));
+            steps.appendChild(igStep('<span class="ig-num">2</span><span class="ig-text">في Safari، اتبع خطوتين التثبيت اللي تحت.</span>'));
+        } else {
+            $('igEyebrow').textContent = 'على الآيفون';
+            $('igTitle').textContent = 'ثبّت مصاريف على شاشتك الرئيسية';
+            $('igSub').textContent = 'دوس مرتين وخلاص.';
+            $('igIcon').innerHTML = IG_SAFARI_ICON;
+            steps.appendChild(igStep('<span class="ig-num">1</span><span class="ig-text">دوس على زر «مشاركة» في شريط Safari تحت <b class="ig-arrow">' + IG_DOWN_ARROW + '</b></span>'));
+            steps.appendChild(igStep('<span class="ig-num">2</span><span class="ig-text">اختار «إضافة إلى الشاشة الرئيسية».</span>'));
+        }
+
+        card.hidden = false;
+        var close = $('installGuideClose');
+        if (close) {
+            close.addEventListener('click', function () {
+                card.hidden = true;
+                try { localStorage.setItem(INSTALL_HIDE_KEY, '1'); } catch (e) { }
             });
         }
     }
@@ -4348,6 +4434,7 @@
         bindSearch();
         bindTabs();
         bindLangSwitch();
+        bindInstallGuide();
         bindInstall();
         bindTelegram();
         tgRender();
