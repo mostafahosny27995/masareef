@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v56';
+    var BUILD = 'v57';
 
     /* ---------------- helpers ---------------- */
 
@@ -2562,7 +2562,7 @@
         if (options.code) {
             var code = document.createElement('span');
             code.className = 'voice-code';
-            code.textContent = options.code;
+            code.textContent = options.code + ' · mic=' + lastPermState + ' · ' + BUILD;
             box.appendChild(code);
         }
     }
@@ -2571,6 +2571,35 @@
         var box = $('voiceError');
         box.hidden = true;
         box.textContent = '';
+    }
+
+    var MIC_PROMPT_KEY = 'masareef.micPrompts';
+    var lastPermState = 'unknown';   /* آخر حالة إذن شافها التطبيق، بتظهر في سطر الخطأ */
+
+    function isInAppBrowser() {
+        var ua = navigator.userAgent || '';
+        return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Snapchat/i.test(ua);
+    }
+
+    function micPromptCount() {
+        try {
+            return parseInt(localStorage.getItem(MIC_PROMPT_KEY) || '0', 10) || 0;
+        } catch (error) {
+            return 0;
+        }
+    }
+
+    function bumpMicPromptCount() {
+        try {
+            localStorage.setItem(MIC_PROMPT_KEY, String(micPromptCount() + 1));
+        } catch (error) { /* ignore */ }
+    }
+
+    function setMicNote(text) {
+        var note = $('micNote');
+        if (!note) return;
+        note.textContent = text || '';
+        note.hidden = !text;
     }
 
     function clearVoiceTimers() {
@@ -2800,9 +2829,11 @@
             return;
         }
         queryMicPermission().then(function (state) {
+            lastPermState = state || 'unknown';
             if (!starting) return;
             if (state === 'granted') {
                 /* الإذن متسجل: مفيش داعي نطلب المايك تاني ولا نسأل المستخدم */
+                setMicNote('');
                 beginRecognition();
                 return;
             }
@@ -2811,6 +2842,12 @@
                 failWith(micIssue);
                 return;
             }
+            if (isInAppBrowser()) {
+                setMicNote('انت فاتح اللينك من جوه تطبيق تاني، والتطبيقات دي مش بتحفظ إذن المايك. اضغط على النقط اللي فوق واختار «فتح في Chrome»، واسمح بالمايك مرة واحدة.');
+            } else if (micPromptCount() >= 1) {
+                setMicNote('المتصفح بيسأل على المايك كل مرة. افتح اللينك في Chrome نفسه (مش من جوه واتساب ولا في تصفح خفي)، واسمح مرة واحدة — الإذن بيفضل محفوظ للموقع ده بعد كده.');
+            }
+            bumpMicPromptCount();
             requestMic();
         }).catch(function () {
             requestMic();

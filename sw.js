@@ -3,7 +3,7 @@
    يخلي التطبيق يفتح من الشاشة الرئيسية حتى من غير نت.
    ========================================================= */
 
-var VERSION = 'masareef-v56';
+var VERSION = 'masareef-v57';
 var SHELL = [
     './',
     './index.html',
@@ -57,7 +57,9 @@ self.addEventListener('fetch', function (event) {
     /* صفحات: نجرب الشبكة الأول عشان التحديثات توصل، ولو مفيش نت نرجع للكاش */
     if (request.mode === 'navigate') {
         event.respondWith(
-            fetch(request).then(function (response) {
+            /* no-store: جيت هاب بيحط max-age=600 على الصفحة، فلو جبناها من كاش المتصفح
+               ممكن نفضل على نسخة قديمة عشر دقايق بعد كل تحديث */
+            fetch(new Request(request, { cache: 'no-store' })).then(function (response) {
                 /* بنحفظ في كاش الصفحة الرئيسية لو الصفحة HTML بس،
                    عشان أي تحميل (زي ملف الـ APK) ما يلوّثش نسخة الأوفلاين. */
                 var type = (response.headers.get('content-type') || '').toLowerCase();
