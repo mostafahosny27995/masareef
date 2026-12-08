@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/plex-600-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=24">
-<link rel="stylesheet" href="./styles.css?v=24">
+<link rel="stylesheet" href="./fonts.css?v=25">
+<link rel="stylesheet" href="./styles.css?v=25">
 </head>
 <body>
 <div class="page">
@@ -228,6 +228,45 @@
                 </div>
             </section>
 
+            <section class="card recur-card" aria-label="الالتزامات الشهرية">
+                <div class="card-head">
+                    <div>
+                        <p class="card-eyebrow">كل شهر</p>
+                        <h2 class="card-title">الالتزامات الشهرية</h2>
+                        <p class="card-sub">الإيجار والنت والاشتراكات. بندخلها لوحدها في يومها، وهنفكّرك قبلها.</p>
+                    </div>
+                    <button id="recurAdd" class="ghost-btn recur-add" type="button">ضيف التزام</button>
+                </div>
+
+                <div id="recurList" class="recur-list"></div>
+                <p id="recurEmpty" class="empty" hidden>لسه مفيش التزامات. ضيف الإيجار أو النت وهيدخلوا لوحدهم كل شهر.</p>
+
+                <div id="recurForm" class="recur-form" hidden>
+                    <div class="recur-fields">
+                        <label class="field">
+                            <span class="field-label">الاسم</span>
+                            <input id="recurName" class="text-input" type="text" placeholder="مثلاً: نت البيت">
+                        </label>
+                        <label class="field">
+                            <span class="field-label">المبلغ (جنيه)</span>
+                            <input id="recurAmount" class="text-input" type="text" dir="ltr" inputmode="decimal" placeholder="0">
+                        </label>
+                        <label class="field">
+                            <span class="field-label">التصنيف</span>
+                            <select id="recurCat" class="text-input"></select>
+                        </label>
+                        <label class="field">
+                            <span class="field-label">يوم الشهر</span>
+                            <input id="recurDay" class="text-input" type="number" dir="ltr" min="1" max="28" step="1" value="1">
+                        </label>
+                    </div>
+                    <div class="budget-form-actions">
+                        <button id="recurSave" class="primary-btn" type="button">احفظ الالتزام</button>
+                        <button id="recurCancel" class="ghost-btn" type="button">إلغاء</button>
+                    </div>
+                </div>
+            </section>
+
             <section class="card tg-card" aria-label="إرسال المصاريف على تليجرام">
                 <div class="card-head">
                     <div>
@@ -344,7 +383,7 @@
 
 <noscript><p class="noscript">التطبيق محتاج JavaScript شغال في المتصفح عشان يشتغل.</p></noscript>
 
-<script src="./parser.js?v=24"></script>
-<script src="./app.js?v=24"></script>
+<script src="./parser.js?v=25"></script>
+<script src="./app.js?v=25"></script>
 </body>
 </html>

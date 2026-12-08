@@ -13,8 +13,9 @@
     var MONTH_KEY = 'masareef.month';
     var BACKUP_KEY = 'masareef.lastBackup';
     var BUDGET_KEY = 'masareef.budgets';
+    var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v24';
+    var BUILD = 'v25';
 
     /* ---------------- helpers ---------------- */
 
@@ -144,6 +145,44 @@
             return true;
         } catch (error) {
             toast('مش قادر أحفظ الميزانيات على الجهاز ده.');
+            return false;
+        }
+    }
+
+    var recurring = [];
+
+    function loadRecurring() {
+        recurring = [];
+        try {
+            var raw = localStorage.getItem(RECUR_KEY);
+            var data = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(data)) {
+                data.forEach(function (row) {
+                    if (!row || typeof row !== 'object') return;
+                    var name = String(row.name || '').replace(/\s+/g, ' ').trim();
+                    var amount = round2(Number(row.amount) || 0);
+                    if (!name || amount <= 0) return;
+                    recurring.push({
+                        id: typeof row.id === 'string' && row.id ? row.id : uid(),
+                        name: name,
+                        amount: amount,
+                        cat: CATEGORY_KEYS[row.cat] ? row.cat : 'other',
+                        day: Math.min(28, Math.max(1, Number(row.day) || 1)),
+                        lastAdded: typeof row.lastAdded === 'string' ? row.lastAdded : ''
+                    });
+                });
+            }
+        } catch (error) {
+            recurring = [];
+        }
+    }
+
+    function saveRecurring() {
+        try {
+            localStorage.setItem(RECUR_KEY, JSON.stringify(recurring));
+            return true;
+        } catch (error) {
+            toast('مش قادر أحفظ الالتزامات على الجهاز ده.');
             return false;
         }
     }
@@ -631,6 +670,194 @@
         }
     }
 
+    /* ---------------- الالتزامات الشهرية ---------------- */
+
+    function recurStatus(row) {
+        var now = new Date();
+        var mk = monthKey(now);
+        if (row.lastAdded === mk) return { state: 'done', label: 'دخل الشهر ده', days: 0 };
+        var today = now.getDate();
+        var days = row.day - today;
+        if (days === 0) return { state: 'soon', label: 'النهاردة', days: 0 };
+        if (days === 1) return { state: 'soon', label: 'بكرة', days: 1 };
+        if (days > 1 && days <= 3) return { state: 'soon', label: 'بعد ' + days + ' أيام', days: days };
+        if (days > 3) return { state: 'wait', label: 'بعد ' + days + ' يوم', days: days };
+        return { state: 'wait', label: 'يوم ' + row.day, days: days };
+    }
+
+    /* بندخل الالتزامات لوحدها أول ما التطبيق يتفتح في يومها أو بعده */
+    function applyRecurring() {
+        if (!recurring.length) return [];
+        var now = new Date();
+        var mk = monthKey(now);
+        var today = now.getDate();
+        var added = [];
+
+        recurring.forEach(function (row) {
+            if (row.lastAdded === mk) return;
+            if (today < row.day) return;
+            var day = mk + '-' + String(row.day).padStart(2, '0');
+            store.items.unshift({
+                id: uid(),
+                month: mk,
+                name: row.name,
+                amount: round2(row.amount),
+                cat: row.cat,
+                fixed: true,
+                paid: false,
+                day: day,
+                ts: Date.now(),
+                source: 'recurring',
+                recur: row.id
+            });
+            row.lastAdded = mk;
+            added.push(row);
+        });
+
+        if (added.length) {
+            save();
+            saveRecurring();
+        }
+        return added;
+    }
+
+    function renderRecurring() {
+        var list = $('recurList');
+        if (!list) return;
+        list.textContent = '';
+        $('recurEmpty').hidden = recurring.length > 0;
+        if (!recurring.length) return;
+
+        recurring.slice().sort(function (x, y) {
+            return x.day - y.day;
+        }).forEach(function (row) {
+            var status = recurStatus(row);
+
+            var item = document.createElement('div');
+            item.className = 'recur-row';
+
+            var main = document.createElement('div');
+            main.className = 'recur-main';
+            var name = document.createElement('span');
+            name.className = 'recur-name';
+            name.textContent = row.name;
+            var meta = document.createElement('span');
+            meta.className = 'recur-meta';
+            meta.textContent = fmt(row.amount) + ' ج.م · يوم ' + row.day + ' من كل شهر';
+            main.appendChild(name);
+            main.appendChild(meta);
+
+            var state = document.createElement('span');
+            state.className = 'recur-state' + (status.state === 'done' ? ' is-done' : (status.state === 'soon' ? ' is-soon' : ''));
+            state.textContent = status.label;
+
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'recur-del';
+            del.setAttribute('data-recur-del', row.id);
+            del.textContent = 'شيل';
+
+            item.appendChild(main);
+            item.appendChild(state);
+            item.appendChild(del);
+            list.appendChild(item);
+        });
+    }
+
+    function fillRecurCategories() {
+        var select = $('recurCat');
+        if (!select || select.children.length) return;
+        CATEGORIES.forEach(function (category) {
+            var option = document.createElement('option');
+            option.value = category.key;
+            option.textContent = category.label;
+            select.appendChild(option);
+        });
+        select.value = 'bills';
+    }
+
+    function bindRecurring() {
+        var add = $('recurAdd');
+        var form = $('recurForm');
+        var saveBtn = $('recurSave');
+        var cancel = $('recurCancel');
+        var list = $('recurList');
+        if (!add || !form) return;
+
+        fillRecurCategories();
+
+        add.addEventListener('click', function () {
+            form.hidden = !form.hidden;
+        });
+
+        if (cancel) {
+            cancel.addEventListener('click', function () {
+                form.hidden = true;
+            });
+        }
+
+        if (list) {
+            list.addEventListener('click', function (event) {
+                var button = event.target.closest ? event.target.closest('[data-recur-del]') : null;
+                if (!button) return;
+                var id = button.getAttribute('data-recur-del');
+                var row = null;
+                recurring = recurring.filter(function (entry) {
+                    if (entry.id === id) {
+                        row = entry;
+                        return false;
+                    }
+                    return true;
+                });
+                if (saveRecurring()) toast('اتشال: ' + (row ? row.name : 'الالتزام'));
+                renderRecurring();
+            });
+        }
+
+        if (saveBtn) {
+            saveBtn.addEventListener('click', function () {
+                var name = String(($('recurName') || {}).value || '').replace(/\s+/g, ' ').trim();
+                var amount = round2(Number(($('recurAmount') || {}).value) || 0);
+                var cat = ($('recurCat') || {}).value || 'bills';
+                var day = Math.min(28, Math.max(1, Number(($('recurDay') || {}).value) || 1));
+
+                if (!name) {
+                    toast('اكتب اسم الالتزام الأول.');
+                    return;
+                }
+                if (amount <= 0) {
+                    toast('اكتب مبلغ أكبر من صفر.');
+                    return;
+                }
+
+                recurring.push({ id: uid(), name: name, amount: amount, cat: CATEGORY_KEYS[cat] ? cat : 'other', day: day, lastAdded: '' });
+                if (!saveRecurring()) return;
+                var added = applyRecurring();
+                $('recurName').value = '';
+                $('recurAmount').value = '';
+                $('recurDay').value = '1';
+                form.hidden = true;
+                renderAll();
+                toast(added.length
+                    ? 'اتحفظ، واتضاف للشهر ده: ' + added[0].name + ' ' + fmt(added[0].amount) + ' ج.م'
+                    : 'اتحفظ: ' + name + ' هيدخل لوحده يوم ' + day + ' من كل شهر.');
+            });
+        }
+    }
+
+    function recurringHeadsUp() {
+        if (!recurring.length) return '';
+        var soon = recurring.filter(function (row) {
+            return recurStatus(row).state === 'soon';
+        });
+        if (!soon.length) return '';
+        var first = soon[0];
+        var label = recurStatus(first).label;
+        var text = 'فاكر: ' + first.name + ' ' + fmt(first.amount) + ' ج.م ' + label;
+        if (soon.length > 1) text += '، و' + (soon.length - 1) + ' كمان';
+        return text;
+    }
+
     function renderChips() {
         var catChips = $('catChips');
         catChips.textContent = '';
@@ -659,6 +886,7 @@
         renderTable();
         renderBreakdown();
         renderBudgets();
+        renderRecurring();
         renderChips();
     }
 
@@ -760,6 +988,10 @@
             exportedAt: new Date().toISOString(),
             income: store.income,
             items: store.items,
+            budgets: budgets,
+            recurring: recurring.map(function (row) {
+                return { id: row.id, name: row.name, amount: row.amount, cat: row.cat, day: row.day, lastAdded: row.lastAdded };
+            }),
             settings: {}
         };
         var cfg = tgConfig();
@@ -873,12 +1105,14 @@
             toast('النص ده مش نسخة من بيانات مصاريف.');
             return;
         }
-        if (!result.added && !result.income) {
+        if (!result.added && !result.income && !result.recurring && !result.budgets) {
             toast(result.skipped ? 'كل اللي في النسخة موجود عندك بالفعل.' : 'النسخة فاضية مفيش فيها حاجة.');
             return;
         }
         var message = 'اتضاف ' + result.added + (result.added === 1 ? ' مصروف' : ' مصاريف');
         if (result.income) message += ' ودخل ' + result.income + ' شهر';
+        if (result.recurring) message += ' و' + result.recurring + ' التزام';
+        if (result.budgets) message += ' و' + result.budgets + ' ميزانية';
         if (result.skipped) message += '، و' + result.skipped + ' كانوا موجودين';
         toast(message);
         area.value = '';
@@ -941,12 +1175,49 @@
             });
         }
 
-        if (added || incomeAdded) {
+        var budgetsAdded = 0;
+        if (data.budgets && typeof data.budgets === 'object') {
+            Object.keys(data.budgets).forEach(function (key) {
+                if (!CATEGORY_KEYS[key]) return;
+                var value = round2(Number(data.budgets[key]) || 0);
+                if (value <= 0 || budgets[key]) return;
+                budgets[key] = value;
+                budgetsAdded++;
+            });
+            if (budgetsAdded) saveBudgets();
+        }
+
+        var recurringAdded = 0;
+        if (Array.isArray(data.recurring)) {
+            data.recurring.forEach(function (raw) {
+                if (!raw || typeof raw !== 'object') return;
+                var name = String(raw.name || '').replace(/\s+/g, ' ').trim();
+                var amount = round2(Number(raw.amount) || 0);
+                if (!name || amount <= 0) return;
+                var day = Math.min(28, Math.max(1, Number(raw.day) || 1));
+                var exists = recurring.some(function (row) {
+                    return row.name === name && row.amount === amount && row.day === day;
+                });
+                if (exists) return;
+                recurring.push({
+                    id: uid(),
+                    name: name,
+                    amount: amount,
+                    cat: CATEGORY_KEYS[raw.cat] ? raw.cat : 'other',
+                    day: day,
+                    lastAdded: ''
+                });
+                recurringAdded++;
+            });
+            if (recurringAdded) saveRecurring();
+        }
+
+        if (added || incomeAdded || budgetsAdded || recurringAdded) {
             save();
             renderAll();
         }
 
-        return { added: added, skipped: skipped, income: incomeAdded };
+        return { added: added, skipped: skipped, income: incomeAdded, budgets: budgetsAdded, recurring: recurringAdded };
     }
 
     function importBackupFile(file) {
@@ -964,12 +1235,14 @@
                 toast('الملف ده مش نسخة من بيانات مصاريف.');
                 return;
             }
-            if (!result.added && !result.income) {
+            if (!result.added && !result.income && !result.recurring && !result.budgets) {
                 toast(result.skipped ? 'كل اللي في الملف موجود عندك بالفعل.' : 'الملف فاضي مفيش فيه حاجة تتضاف.');
                 return;
             }
             var message = 'اتضاف ' + result.added + (result.added === 1 ? ' مصروف' : ' مصاريف');
             if (result.income) message += ' ودخل ' + result.income + ' شهر';
+            if (result.recurring) message += ' و' + result.recurring + ' التزام';
+            if (result.budgets) message += ' و' + result.budgets + ' ميزانية';
             if (result.skipped) message += '، و' + result.skipped + ' كانوا موجودين';
             toast(message);
         };
@@ -2237,6 +2510,7 @@
         }
         load();
         loadBudgets();
+        loadRecurring();
         loadMonth();
         maybeSeedDemo();
         bind();
@@ -2245,10 +2519,20 @@
         bindBackup();
         bindBackupReminder();
         bindBudgets();
+        bindRecurring();
         bindInstall();
         bindTelegram();
         tgRender();
+        var autoAdded = applyRecurring();
         renderAll();
+        if (autoAdded.length) {
+            toast('دخلوا لوحدهم الشهر ده: ' + autoAdded.map(function (row) {
+                return row.name + ' ' + fmt(row.amount) + ' ج.م';
+            }).join('، '));
+        } else {
+            var headsUp = recurringHeadsUp();
+            if (headsUp) toast(headsUp);
+        }
         maybeShowBackupReminder();
         registerServiceWorker();
 

@@ -1123,6 +1123,113 @@ bdi {
     transition: width 400ms var(--ease);
 }
 
+/* ---------------- recurring items ---------------- */
+
+.recur-add {
+    flex: none;
+    height: 34px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.recur-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.recur-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+}
+
+.recur-main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.recur-name {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.recur-meta {
+    display: block;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+}
+
+.recur-state {
+    flex: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+
+.recur-state.is-done {
+    color: var(--green);
+    background: var(--green-soft);
+}
+
+.recur-state.is-soon {
+    color: #8a6a1f;
+    background: var(--gold-soft);
+}
+
+.recur-del {
+    flex: none;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+}
+
+.recur-del:hover {
+    color: var(--red);
+    border-color: var(--red-soft);
+}
+
+.recur-form {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+}
+
+.recur-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+}
+
+.recur-fields select.text-input {
+    appearance: none;
+    padding-inline-end: 12px;
+}
+
+@media (max-width: 360px) {
+    .recur-fields {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ---------------- budgets ---------------- */
 
 .budget-edit {
