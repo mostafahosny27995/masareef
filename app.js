@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v39';
+    var BUILD = 'v40';
 
     /* ---------------- helpers ---------------- */
 
@@ -1573,14 +1573,14 @@
         }
         if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: 'مصاريف CSV' }).then(function () {
-                toast('ملف CSV جاهز — بيفتح في إكسل.');
+                toast('ملف CSV جاهز.');
             }).catch(function () {
                 /* المستخدم قفل الشيت: مفيش حاجة تتعمل */
             });
             return;
         }
         toast(downloadBlob(blob, name)
-            ? 'نزّل ملف CSV — بيفتح في إكسل.'
+            ? 'نزّل ملف CSV.'
             : 'مش قادر أنزّل الملف هنا. جرّب من كروم.');
     }
 
