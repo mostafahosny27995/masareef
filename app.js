@@ -11,7 +11,7 @@
     var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
-    var BUILD = 'v12';
+    var BUILD = 'v13';
 
     /* ---------------- helpers ---------------- */
 
@@ -1891,8 +1891,12 @@
     /* ---------------- boot ---------------- */
 
     function boot() {
+        /* رقم النسخة بيتكتب من الجافاسكريبت — لو مش باين يبقى الكود القديم لسه شغال */
         var tag = $('buildTag');
-        if (tag) tag.textContent = BUILD;
+        if (tag) {
+            tag.textContent = BUILD;
+            tag.hidden = false;
+        }
         load();
         loadMonth();
         maybeSeedDemo();
