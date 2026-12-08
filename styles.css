@@ -2471,3 +2471,7 @@ html[dir="ltr"] .topbar { column-gap: 8px; }
 html[dir="ltr"] .brand-name { font-size: 18px; padding: 1px 9px; }
 html[dir="ltr"] .topbar-actions .refresh-btn { padding-inline: 10px; }
 html[dir="ltr"] .install-btn { padding-inline: 10px; }
+
+/* ---------- month chevrons follow reading direction ---------- */
+html[dir="ltr"] #prevMonth svg,
+html[dir="ltr"] #nextMonth svg { transform: scaleX(-1); }
