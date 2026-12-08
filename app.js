@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v52';
+    var BUILD = 'v53';
 
     /* ---------------- helpers ---------------- */
 
@@ -3250,7 +3250,8 @@
             location.reload();
         });
 
-        window.addEventListener('load', function () {
+        /* نأجل تسجيل السيرفس وركر لبعد ما الصفحة تخلص وتفضى، عشان مياخدش نت من أول فتحة */
+        var startServiceWorker = function () {
             navigator.serviceWorker.register('./sw.js').then(function (registration) {
                 /* نشوف لو في تحديث كل ما التطبيق يرجع للشاشة */
                 registration.update().catch(function () {});
@@ -3260,6 +3261,14 @@
             }).catch(function () {
                 /* التثبيت مش هيشتغل، بس التطبيق نفسه شغال */
             });
+        };
+
+        window.addEventListener('load', function () {
+            if ('requestIdleCallback' in window) {
+                window.requestIdleCallback(startServiceWorker, { timeout: 2000 });
+            } else {
+                setTimeout(startServiceWorker, 400);
+            }
         });
     }
 

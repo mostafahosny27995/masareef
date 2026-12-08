@@ -3,31 +3,25 @@
    يخلي التطبيق يفتح من الشاشة الرئيسية حتى من غير نت.
    ========================================================= */
 
-var VERSION = 'masareef-v52';
+var VERSION = 'masareef-v53';
 var SHELL = [
     './',
     './index.html',
     './styles.css',
-    './fonts.css',
     './parser.js',
     './app.js',
     './manifest.json',
-    './icons/icon-192.png',
-    './icons/icon-512.png',
-    './icons/icon-maskable-512.png',
-    './icons/apple-touch-icon-180.png',
-    './icons/favicon-64.png',
-    './fonts/cairo-arabic.woff2',
-    './fonts/cairo-latin-ext.woff2',
-    './fonts/cairo-latin.woff2'
+    './fonts/cairo-arabic.woff2'
 ];
 
 self.addEventListener('install', function (event) {
+    /* أول تثبيت: الملفات دي لسه محمّلة للصفحة، فبناخدها من كاش المتصفح بدل ما ننزّلها تاني.
+       تحديث: بنتخطى الكاش عشان نضمن النسخة الجديدة. */
+    var firstInstall = !self.registration.active;
     event.waitUntil(
         caches.open(VERSION).then(function (cache) {
-            /* cache: 'reload' عشان نتخطى كاش المتصفح وناخد أحدث نسخة من الملفات */
             return Promise.all(SHELL.map(function (path) {
-                return fetch(new Request(path, { cache: 'reload' })).then(function (response) {
+                return fetch(new Request(path, { cache: firstInstall ? 'default' : 'reload' })).then(function (response) {
                     if (!response || !response.ok) return null;
                     return cache.put(path, response);
                 }).catch(function () {
