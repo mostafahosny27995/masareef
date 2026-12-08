@@ -2381,7 +2381,8 @@ bdi {
 
 /* ---------------- آيفون: أهداف لمس أكبر وشاشة أصغر ---------------- */
 @media (max-width: 480px) {
-    .chip {
+    .chip,
+    .chips-filters .chip {
         height: 40px;
         padding: 0 15px;
         font-size: 14.5px;
@@ -2395,6 +2396,21 @@ bdi {
     .tab {
         min-height: 46px;
         padding: 8px 2px 6px;
+    }
+
+    /* أزرار صغيرة كانت أقل من 40 بكسل، صعبة على صباع الآيفون */
+    .mini-btn {
+        height: 40px;
+        padding: 0 14px;
+        font-size: 13.5px;
+    }
+
+    .ghost-btn,
+    .topbar-actions .refresh-btn,
+    .ghost-btn.install-btn,
+    .ghost-btn.recur-add,
+    .text-btn.backup-toggle {
+        min-height: 40px;
     }
 
     .voice-error .link-btn,
