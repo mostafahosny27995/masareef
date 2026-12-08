@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v40';
+    var BUILD = 'v41';
 
     /* ---------------- helpers ---------------- */
 
@@ -1806,14 +1806,14 @@
         }
         if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: 'مصاريف Excel' }).then(function () {
-                toast('ملف Excel جاهز — بيفتح في إكسل.');
+                toast('ملف Excel جاهز.');
             }).catch(function () {
                 /* المستخدم قفل الشيت */
             });
             return;
         }
         toast(downloadBlob(blob, name)
-            ? 'نزّل ملف Excel — بيفتح في إكسل.'
+            ? 'نزّل ملف Excel.'
             : 'مش قادر أنزّل الملف هنا. جرّب من كروم.');
     }
 
