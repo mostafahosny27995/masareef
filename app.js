@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v70';
+    var BUILD = 'v71';
 
     /* ---------------- helpers ---------------- */
 
@@ -1353,19 +1353,22 @@
         return !/Safari\//.test(ua);
     }
 
-    var IG_SAFARI_ICON = '<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">' +
-        '<circle cx="24" cy="24" r="22" fill="#1B9CFC"/>' +
-        '<circle cx="24" cy="24" r="20.5" fill="none" stroke="#fff" stroke-width="1.4" opacity=".65"/>' +
-        '<path d="M31.5 16.5 20.8 20.8 16.5 31.5 27.2 27.2Z" fill="#fff"/>' +
-        '<path d="M31.5 16.5 24 24 27.2 27.2Z" fill="#E8412F"/>' +
+    /* أيقونات خط رفيعة بلون التطبيق — مفيش ألوان نظام ولا رسومات جاهزة */
+    var IG_SHARE_GLYPH = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">' +
+        '<path d="M12 3.2v10.4M8.4 6.4 12 2.8l3.6 3.6M7.2 11.2H5.6A1.6 1.6 0 0 0 4 12.8v6A1.6 1.6 0 0 0 5.6 20.4h12.8A1.6 1.6 0 0 0 20 18.8v-6A1.6 1.6 0 0 0 18.4 11.2h-1.6"' +
+        ' fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    var IG_COMPASS = '<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+        '<path d="M15.4 8.6 10.6 10.6 8.6 15.4 13.4 13.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>' +
         '</svg>';
 
-    var IG_MORE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">' +
-        '<circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/>' +
-        '<circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg>';
+    var IG_MORE_GLYPH = '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">' +
+        '<circle cx="5.4" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/>' +
+        '<circle cx="18.6" cy="12" r="1.7" fill="currentColor"/></svg>';
 
-    var IG_DOWN_ARROW = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">' +
-        '<path d="M12 4v13M6 12.5 12 19l6-6.5" fill="none" stroke="currentColor" stroke-width="2" ' +
+    var IG_ARROW_DOWN = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">' +
+        '<path d="M12 3.5v15M6.4 12.9 12 18.6l5.6-5.7" fill="none" stroke="currentColor" stroke-width="1.9" ' +
         'stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     function igStep(html) {
@@ -1390,15 +1393,19 @@
             $('igEyebrow').textContent = 'انت جوه تطبيق تاني';
             $('igTitle').textContent = 'افتح اللينك في Safari الأول';
             $('igSub').textContent = 'المتصفح اللي فاتح بيه اللينك ده مفيهوش «إضافة إلى الشاشة الرئيسية».';
-            $('igIcon').innerHTML = IG_SAFARI_ICON;
-            steps.appendChild(igStep('<span class="ig-num">1</span><span class="ig-text">دوس على <b>' + IG_MORE_ICON + '</b> فوق واختار «فتح في Safari».</span>'));
-            steps.appendChild(igStep('<span class="ig-num">2</span><span class="ig-text">في Safari، اتبع خطوتين التثبيت اللي تحت.</span>'));
+            $('igIcon').innerHTML = IG_COMPASS;
+            steps.appendChild(igStep('<span class="ig-num">1</span><span class="ig-text">دوس على <b class="ig-glyph">' + IG_MORE_GLYPH + '</b> فوق، واختار «فتح في Safari».</span>'));
+            steps.appendChild(igStep('<span class="ig-num">2</span><span class="ig-text">في Safari، اتبع خطوتين التثبيت.</span>'));
         } else {
             $('igEyebrow').textContent = 'على الآيفون';
             $('igTitle').textContent = 'ثبّت مصاريف على شاشتك الرئيسية';
             $('igSub').textContent = 'دوس مرتين وخلاص.';
-            $('igIcon').innerHTML = IG_SAFARI_ICON;
-            steps.appendChild(igStep('<span class="ig-num">1</span><span class="ig-text">دوس على زر «مشاركة» في شريط Safari تحت <b class="ig-arrow">' + IG_DOWN_ARROW + '</b></span>'));
+            $('igIcon').innerHTML = IG_SHARE_GLYPH;
+            steps.appendChild(igStep('<span class="ig-num">1</span><span class="ig-text">دوس على زر المشاركة <b class="ig-glyph">' + IG_SHARE_GLYPH + '</b></span>'));
+            var point = document.createElement('div');
+            point.className = 'ig-point';
+            point.innerHTML = IG_ARROW_DOWN + '<span>في شريط Safari تحت</span>';
+            steps.appendChild(point);
             steps.appendChild(igStep('<span class="ig-num">2</span><span class="ig-text">اختار «إضافة إلى الشاشة الرئيسية».</span>'));
         }
 

@@ -2479,26 +2479,30 @@ html[dir="ltr"] #nextMonth svg { transform: scaleX(-1); }
 /* ---------- install guide (iPhone) ---------- */
 .install-guide {
     position: relative;
-    padding: 16px 16px 14px;
+    padding: 18px 18px 16px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #FFFDF8 0%, #FFFFFF 62%);
+    border: 1px solid rgba(201, 162, 39, .28);
+    box-shadow: 0 12px 30px -24px rgba(36, 28, 25, .55);
 }
 .ig-close {
     position: absolute;
-    top: 10px;
-    inset-inline-end: 10px;
-    width: 30px;
-    height: 30px;
+    top: 12px;
+    inset-inline-end: 12px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     border: 0;
-    background: rgba(43, 43, 43, .06);
-    color: var(--ink, #2B2B2B);
-    font-size: 14px;
+    background: rgba(43, 43, 43, .05);
+    color: rgba(43, 43, 43, .5);
+    font-size: 12px;
     line-height: 1;
     cursor: pointer;
 }
 .ig-head {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 13px;
     padding-inline-end: 30px;
 }
 .ig-icon {
@@ -2506,60 +2510,96 @@ html[dir="ltr"] #nextMonth svg { transform: scaleX(-1); }
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 46px;
-    height: 46px;
+    width: 42px;
+    height: 42px;
     border-radius: 14px;
-    background: rgba(27, 156, 252, .1);
+    background: rgba(201, 162, 39, .13);
+    color: #8A6D1F;
 }
 .ig-copy { min-width: 0; }
+.ig-copy .card-eyebrow {
+    margin: 0 0 3px;
+    font-size: 11.5px;
+    letter-spacing: .01em;
+    color: #9A8A6A;
+}
+.ig-copy .card-title {
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.35;
+}
+.ig-copy .card-sub {
+    margin: 5px 0 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #7C7268;
+}
 .ig-steps {
-    list-style: none;
-    margin: 14px 0 0;
-    padding: 0;
+    margin: 16px 0 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
 }
 .ig-step {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    font-size: 14.5px;
-    line-height: 1.65;
+    gap: 11px;
+    font-size: 15px;
+    line-height: 1.75;
 }
 .ig-num {
     flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
-    margin-top: 1px;
+    width: 22px;
+    height: 22px;
+    margin-top: 3px;
     border-radius: 50%;
-    background: var(--ink, #2B2B2B);
-    color: #fff;
-    font-size: 13px;
+    border: 1.5px solid rgba(201, 162, 39, .55);
+    background: transparent;
+    color: #8A6D1F;
+    font-size: 12.5px;
     font-weight: 700;
 }
 .ig-text { min-width: 0; }
-.ig-text b { display: inline-flex; align-items: center; vertical-align: -5px; }
-.ig-arrow {
-    color: var(--accent, #E36D42);
-    margin-inline-start: 6px;
-    animation: ig-bounce 1.6s ease-in-out infinite;
+.ig-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin-inline-start: 4px;
+    border-radius: 8px;
+    background: rgba(43, 43, 43, .055);
+    color: #2B2B2B;
+    vertical-align: -7px;
 }
-@keyframes ig-bounce {
-    0%, 100% { transform: translateY(-2px); }
+.ig-point {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    margin: -6px 0 -2px;
+    color: #C9A227;
+}
+.ig-point span {
+    font-size: 12px;
+    color: #9A8A6A;
+}
+.ig-point svg { animation: ig-nudge 1.9s ease-in-out infinite; }
+@keyframes ig-nudge {
+    0%, 100% { transform: translateY(-3px); }
     50% { transform: translateY(2px); }
 }
 .ig-more {
     display: inline-block;
-    margin-top: 12px;
-    font-size: 13.5px;
+    margin-top: 14px;
+    font-size: 13px;
     font-weight: 700;
-    color: var(--accent, #E36D42);
+    color: #8A6D1F;
     text-decoration: none;
-    border-bottom: 1px dashed currentColor;
+    border-bottom: 1px solid rgba(201, 162, 39, .45);
 }
 html[dir="ltr"] .ig-head { flex-direction: row; }
 html[dir="ltr"] .ig-step { text-align: left; }
@@ -2568,20 +2608,41 @@ html[dir="ltr"] .ig-step { text-align: left; }
 .install-page {
     max-width: 520px;
     margin: 0 auto;
-    padding: 22px 16px 60px;
+    padding: 26px 16px 64px;
     display: flex;
     flex-direction: column;
     gap: 14px;
 }
 .install-page h1 {
-    font-size: 22px;
-    margin: 0;
+    font-size: 21px;
+    line-height: 1.4;
+    margin: 0 0 2px;
 }
-.install-page .card { padding: 16px; }
-.install-page .ig-steps { margin-top: 10px; }
+.install-page .card {
+    padding: 18px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #FFFDF8 0%, #FFFFFF 62%);
+    border: 1px solid rgba(201, 162, 39, .24);
+    box-shadow: 0 12px 30px -26px rgba(36, 28, 25, .5);
+}
+.install-page .card-eyebrow {
+    margin: 0 0 6px;
+    font-size: 11.5px;
+    color: #9A8A6A;
+}
+.install-page .card-sub {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: #7C7268;
+}
+.install-page .ig-steps { margin-top: 14px; }
 .install-page .back-link {
-    font-size: 14px;
+    align-self: flex-start;
+    margin-top: 6px;
+    font-size: 13.5px;
     font-weight: 700;
-    color: var(--accent, #E36D42);
+    color: #8A6D1F;
     text-decoration: none;
+    border-bottom: 1px solid rgba(201, 162, 39, .45);
 }

@@ -439,7 +439,11 @@
 "دوس «إضافة»، وهتلاقي مصاريف على الشاشة الرئيسية.": "Tap Add, and Masareef will be on your Home screen.",
 "على الأندرويد": "On Android",
 "من قائمة المتصفح اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».": "From the browser menu choose Install app or Add to Home screen.",
-"ارجع للتطبيق": "Back to the app"
+"ارجع للتطبيق": "Back to the app",
+"دوس على زر المشاركة": "Tap the Share button",
+"في شريط Safari تحت": "in Safari’s bar below",
+"فوق، واختار «فتح في Safari».": "above, then choose “Open in Safari”.",
+"في Safari، اتبع خطوتين التثبيت.": "In Safari, follow the two install steps."
 };
     var KEYS = Object.keys(MAP).sort(function (a, b) { return b.length - a.length; });
 
