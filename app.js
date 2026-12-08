@@ -11,7 +11,7 @@
     var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
-    var BUILD = 'v20';
+    var BUILD = 'v21';
 
     /* ---------------- helpers ---------------- */
 
