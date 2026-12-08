@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v43';
+    var BUILD = 'v44';
 
     /* ---------------- helpers ---------------- */
 
@@ -1045,6 +1045,21 @@
             return;
         }
         if (empty) empty.hidden = true;
+
+        var head = document.createElement('div');
+        head.className = 'rv-row rv-head';
+        var headMain = document.createElement('div');
+        headMain.className = 'rv-main';
+        var headLabel = document.createElement('span');
+        headLabel.className = 'rv-label';
+        headLabel.textContent = 'البند';
+        headMain.appendChild(headLabel);
+        var headValue = document.createElement('span');
+        headValue.className = 'rv-value';
+        headValue.textContent = 'المبلغ';
+        head.appendChild(headMain);
+        head.appendChild(headValue);
+        list.appendChild(head);
 
         rows.forEach(function (row) {
             var item = document.createElement('div');
