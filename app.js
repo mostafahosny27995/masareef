@@ -11,7 +11,9 @@
     var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
-    var BUILD = 'v21';
+    var BACKUP_KEY = 'masareef.lastBackup';
+    var BACKUP_REMIND_DAYS = 30;
+    var BUILD = 'v22';
 
     /* ---------------- helpers ---------------- */
 
@@ -488,6 +490,72 @@
 
     /* ---------------- نسخة احتياطية (تصدير واسترجاع) ---------------- */
 
+    /* ---------------- تنبيه النسخة الاحتياطية ---------------- */
+
+    var reminderShown = false;
+
+    function lastBackupAt() {
+        try {
+            var raw = localStorage.getItem(BACKUP_KEY);
+            var ts = raw ? Number(raw) : 0;
+            return isFinite(ts) && ts > 0 ? ts : 0;
+        } catch (error) {
+            return 0;
+        }
+    }
+
+    function firstItemDate() {
+        var best = 0;
+        store.items.forEach(function (item) {
+            var parts = String(item.day || '').split('-').map(Number);
+            var ts = 0;
+            if (parts[0] && parts[1] && parts[2]) {
+                ts = new Date(parts[0], parts[1] - 1, parts[2]).getTime();
+            } else if (isFinite(Number(item.ts))) {
+                ts = Number(item.ts);
+            }
+            if (ts && (!best || ts < best)) best = ts;
+        });
+        return best;
+    }
+
+    function hideBackupReminder() {
+        var box = $('backupReminder');
+        if (box) box.hidden = true;
+    }
+
+    function markBackupDone() {
+        try {
+            localStorage.setItem(BACKUP_KEY, String(Date.now()));
+        } catch (error) {
+            /* مش مشكلة */
+        }
+        hideBackupReminder();
+    }
+
+    /* تنبيه واحد بس في كل فتحة للتطبيق، ومش بيظهر لو لسه مفيهوش بيانات */
+    function maybeShowBackupReminder() {
+        if (reminderShown) return;
+        var box = $('backupReminder');
+        if (!box || !store.items.length) return;
+        var since = lastBackupAt() || firstItemDate();
+        if (!since) return;
+        if ((Date.now() - since) / 86400000 < BACKUP_REMIND_DAYS) return;
+        reminderShown = true;
+        box.hidden = false;
+    }
+
+    function bindBackupReminder() {
+        var btn = $('reminderBackup');
+        if (btn) {
+            btn.addEventListener('click', function () {
+                exportBackup();
+            });
+        }
+        var close = $('reminderDismiss');
+        if (close) close.addEventListener('click', hideBackupReminder);
+    }
+
     function backupKey(item) {
         return [
             item.month || '',
@@ -553,6 +621,7 @@
 
         if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: 'نسخة من بيانات مصاريف' }).then(function () {
+                markBackupDone();
                 toast('خدت نسخة من بياناتك.');
             }).catch(function (error) {
                 if (error && error.name === 'AbortError') return;
@@ -564,6 +633,7 @@
 
         var downloaded = downloadBlob(blob, name);
         showBackupPanel(json);
+        markBackupDone();
         toast(downloaded
             ? 'النسخة جاهزة — لو الملف مانزلش، انسخ النص من تحت.'
             : 'انسخ النص من تحت واحفظه في الملاحظات.');
@@ -576,6 +646,7 @@
         if (!text) return;
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(function () {
+                markBackupDone();
                 toast('اتنسخ — الصقه في الملاحظات أو في التطبيق التاني.');
             }).catch(function () {
                 area.focus();
@@ -588,6 +659,7 @@
         area.select();
         try {
             document.execCommand('copy');
+            markBackupDone();
             toast('اتنسخ — الصقه في الملاحظات.');
         } catch (error) {
             toast('النص اتحدد — دوس نسخ من القائمة.');
@@ -1968,10 +2040,12 @@
         bindRefresh();
         bindPhoto();
         bindBackup();
+        bindBackupReminder();
         bindInstall();
         bindTelegram();
         tgRender();
         renderAll();
+        maybeShowBackupReminder();
         registerServiceWorker();
 
         handleHash();
