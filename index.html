@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/plex-600-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=19">
-<link rel="stylesheet" href="./styles.css?v=19">
+<link rel="stylesheet" href="./fonts.css?v=20">
+<link rel="stylesheet" href="./styles.css?v=20">
 </head>
 <body>
 <div class="page">
@@ -30,7 +30,13 @@
                 <p class="brand-tag">كل جنيه بيطلع منك في مكان واحد</p>
             </div>
         </div>
-        <button id="installBtn" class="ghost-btn install-btn" type="button" hidden>ثبّت التطبيق</button>
+        <div class="topbar-actions">
+            <button id="refreshBtn" class="refresh-btn" type="button" aria-label="جيب أحدث نسخة من التطبيق">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M20 4.5V10h-5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span id="refreshLabel">تحديث</span>
+            </button>
+            <button id="installBtn" class="ghost-btn install-btn" type="button" hidden>ثبّت التطبيق</button>
+        </div>
     </header>
 
     <div class="layout">
@@ -255,13 +261,6 @@
                 <p class="backup-note">الاسترجاع بيضيف اللي مش موجود عندك بس، ومبيمسحش أي حاجة. بعد الاسترجاع هتلاقي رسالة بتقولك اتضاف كام مصروف.</p>
             </section>
 
-            <div class="foot-actions">
-                <button id="refreshBtn" class="refresh-btn" type="button" aria-label="جيب أحدث نسخة من التطبيق">
-                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M20 4.5V10h-5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span id="refreshLabel">تحديث</span>
-                </button>
-            </div>
-
             <p class="foot">
                 الأرقام اللي بتكتبها بتتحفظ على الجهاز ده بس، مفيش ربط بحساب بنكي. لو شغّلت تليجرام فوق، المصروف بيتبعتلك انت بس على تليجرام. <span id="buildTag" class="build-tag" hidden></span>
             </p>
@@ -317,7 +316,7 @@
 
 <noscript><p class="noscript">التطبيق محتاج JavaScript شغال في المتصفح عشان يشتغل.</p></noscript>
 
-<script src="./parser.js?v=19"></script>
-<script src="./app.js?v=19"></script>
+<script src="./parser.js?v=20"></script>
+<script src="./app.js?v=20"></script>
 </body>
 </html>

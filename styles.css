@@ -147,12 +147,6 @@ bdi {
     flex: none;
 }
 
-.foot-actions {
-    display: flex;
-    justify-content: center;
-    margin: 22px 0 4px;
-}
-
 .refresh-btn {
     display: inline-flex;
     align-items: center;
@@ -182,6 +176,14 @@ bdi {
 
 .refresh-btn svg {
     flex: none;
+}
+
+/* in the top bar it sits next to the brand and the install button */
+.topbar-actions .refresh-btn {
+    height: 38px;
+    padding: 0 14px;
+    gap: 6px;
+    font-size: 13px;
 }
 
 .refresh-btn.is-busy {
