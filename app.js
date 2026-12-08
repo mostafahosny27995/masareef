@@ -14,7 +14,7 @@
     var BACKUP_KEY = 'masareef.lastBackup';
     var BUDGET_KEY = 'masareef.budgets';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v23';
+    var BUILD = 'v24';
 
     /* ---------------- helpers ---------------- */
 

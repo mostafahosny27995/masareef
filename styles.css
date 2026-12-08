@@ -1175,6 +1175,7 @@ bdi {
     display: flex;
     flex-direction: column;
     gap: 5px;
+    min-width: 0;
 }
 
 .budget-field span {
@@ -1183,6 +1184,9 @@ bdi {
 }
 
 .budget-field input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     height: 40px;
     padding: 0 12px;
     border: 1px solid var(--line);
