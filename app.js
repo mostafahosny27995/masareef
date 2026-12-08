@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v38';
+    var BUILD = 'v39';
 
     /* ---------------- helpers ---------------- */
 
@@ -1584,6 +1584,239 @@
             : 'مش قادر أنزّل الملف هنا. جرّب من كروم.');
     }
 
+
+    /* ---------------- تصدير Excel (.xlsx) من غير أي مكتبة ---------------- */
+
+    function xmlEscape(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    var CRC_TABLE = null;
+
+    function crc32(bytes) {
+        if (!CRC_TABLE) {
+            CRC_TABLE = [];
+            for (var n = 0; n < 256; n++) {
+                var c = n;
+                for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+                CRC_TABLE[n] = c >>> 0;
+            }
+        }
+        var crc = 0xFFFFFFFF;
+        for (var i = 0; i < bytes.length; i++) {
+            crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]) & 0xFF];
+        }
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function utf8Bytes(text) {
+        if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text);
+        var out = [];
+        for (var i = 0; i < text.length; i++) {
+            var code = text.charCodeAt(i);
+            if (code < 0x80) out.push(code);
+            else if (code < 0x800) out.push(0xC0 | (code >> 6), 0x80 | (code & 63));
+            else out.push(0xE0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+        }
+        return new Uint8Array(out);
+    }
+
+    /* ملف zip من غير ضغط — كفاية تماماً لملف إكسل صغير */
+    function zipStore(files) {
+        var chunks = [];
+        var central = [];
+        var offset = 0;
+        var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; };
+        var u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+
+        files.forEach(function (file) {
+            var nameBytes = utf8Bytes(file.name);
+            var data = file.data;
+            var crc = crc32(data);
+            var header = [].concat([0x50, 0x4b, 0x03, 0x04], u16(20), u16(0x0800), u16(0), u16(0), u16(0x21),
+                u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0));
+            chunks.push(new Uint8Array(header), nameBytes, data);
+            central.push({ name: nameBytes, crc: crc, size: data.length, offset: offset });
+            offset += header.length + nameBytes.length + data.length;
+        });
+
+        var centralStart = offset;
+        central.forEach(function (entry) {
+            var header = [].concat([0x50, 0x4b, 0x01, 0x02], u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21),
+                u32(entry.crc), u32(entry.size), u32(entry.size), u16(entry.name.length), u16(0), u16(0),
+                u16(0), u16(0), u32(0), u32(entry.offset));
+            chunks.push(new Uint8Array(header), entry.name);
+            offset += header.length + entry.name.length;
+        });
+
+        var end = [].concat([0x50, 0x4b, 0x05, 0x06], u16(0), u16(0), u16(central.length), u16(central.length),
+            u32(offset - centralStart), u32(centralStart), u16(0));
+        chunks.push(new Uint8Array(end));
+
+        var total = 0;
+        chunks.forEach(function (chunk) { total += chunk.length; });
+        var out = new Uint8Array(total);
+        var pos = 0;
+        chunks.forEach(function (chunk) { out.set(chunk, pos); pos += chunk.length; });
+        return out;
+    }
+
+    /* رقم اليوم في إكسل (من 1899-12-30) */
+    function excelSerial(iso) {
+        var parts = String(iso || '').split('-').map(Number);
+        if (!parts[0] || !parts[1] || !parts[2]) return null;
+        var ms = Date.UTC(parts[0], parts[1] - 1, parts[2]) - Date.UTC(1899, 11, 30);
+        return Math.round(ms / 86400000);
+    }
+
+    function columnName(index) {
+        var name = '';
+        var n = index;
+        while (n >= 0) {
+            name = String.fromCharCode(65 + (n % 26)) + name;
+            n = Math.floor(n / 26) - 1;
+        }
+        return name;
+    }
+
+    var XLSX_TYPES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '</Types>';
+
+    var XLSX_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>';
+
+    var XLSX_WORKBOOK = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="المصاريف" sheetId="1" r:id="rId1"/></sheets>' +
+        '</workbook>';
+
+    var XLSX_WORKBOOK_RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '</Relationships>';
+
+    var XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        '<numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>' +
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+        '<borders count="1"><border/></borders>' +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="4">' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+        '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+        '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+        '</cellXfs>' +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+        '</styleSheet>';
+
+    function xlsxRows() {
+        var rows = [[
+            { t: 'text', v: 'التاريخ', head: true },
+            { t: 'text', v: 'الشهر', head: true },
+            { t: 'text', v: 'المصروف', head: true },
+            { t: 'text', v: 'المبلغ', head: true },
+            { t: 'text', v: 'التصنيف', head: true },
+            { t: 'text', v: 'النوع', head: true },
+            { t: 'text', v: 'مدفوع', head: true }
+        ]];
+
+        store.items.slice().sort(function (a, b) {
+            if (a.day === b.day) return (b.ts || 0) - (a.ts || 0);
+            return a.day < b.day ? 1 : -1;
+        }).forEach(function (item) {
+            var serial = excelSerial(item.day);
+            rows.push([
+                serial === null ? { t: 'text', v: '' } : { t: 'date', v: serial },
+                { t: 'text', v: monthLabel(item.month) },
+                { t: 'text', v: item.name },
+                { t: 'num', v: round2(Number(item.amount) || 0) },
+                { t: 'text', v: catMeta(item.cat).label },
+                { t: 'text', v: item.fixed ? 'فاتورة أو اشتراك' : 'مصروف يومي' },
+                { t: 'text', v: item.paid ? 'أيوه' : 'لأ' }
+            ]);
+        });
+        return rows;
+    }
+
+    function sheetXml(rows) {
+        var body = rows.map(function (row, r) {
+            var cells = row.map(function (cell, c) {
+                var ref = columnName(c) + (r + 1);
+                if (cell.t === 'num') return '<c r="' + ref + '" s="3"><v>' + (Number(cell.v) || 0) + '</v></c>';
+                if (cell.t === 'date') return '<c r="' + ref + '" s="2"><v>' + cell.v + '</v></c>';
+                var style = cell.head ? ' s="1"' : '';
+                return '<c r="' + ref + '"' + style + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(cell.v) + '</t></is></c>';
+            }).join('');
+            return '<row r="' + (r + 1) + '">' + cells + '</row>';
+        }).join('');
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+            '<sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews>' +
+            '<sheetFormatPr defaultRowHeight="15"/>' +
+            '<cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="2" width="14" customWidth="1"/>' +
+            '<col min="3" max="3" width="34" customWidth="1"/><col min="4" max="4" width="14" customWidth="1"/>' +
+            '<col min="5" max="5" width="16" customWidth="1"/><col min="6" max="6" width="20" customWidth="1"/>' +
+            '<col min="7" max="7" width="10" customWidth="1"/></cols>' +
+            '<sheetData>' + body + '</sheetData>' +
+            '</worksheet>';
+    }
+
+    function buildXlsx() {
+        var files = [
+            { name: '[Content_Types].xml', text: XLSX_TYPES },
+            { name: '_rels/.rels', text: XLSX_RELS },
+            { name: 'xl/workbook.xml', text: XLSX_WORKBOOK },
+            { name: 'xl/_rels/workbook.xml.rels', text: XLSX_WORKBOOK_RELS },
+            { name: 'xl/styles.xml', text: XLSX_STYLES },
+            { name: 'xl/worksheets/sheet1.xml', text: sheetXml(xlsxRows()) }
+        ].map(function (file) {
+            return { name: file.name, data: utf8Bytes(file.text) };
+        });
+        return new Blob([zipStore(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    }
+
+    function exportXlsx() {
+        if (!store.items.length) {
+            toast('مفيش مصاريف تتصدّر لسه.');
+            return;
+        }
+        var name = 'masareef-' + P.todayISO() + '.xlsx';
+        var blob = buildXlsx();
+        var file = null;
+        try {
+            file = new File([blob], name, { type: blob.type });
+        } catch (error) {
+            file = null;
+        }
+        if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'مصاريف Excel' }).then(function () {
+                toast('ملف Excel جاهز — بيفتح في إكسل.');
+            }).catch(function () {
+                /* المستخدم قفل الشيت */
+            });
+            return;
+        }
+        toast(downloadBlob(blob, name)
+            ? 'نزّل ملف Excel — بيفتح في إكسل.'
+            : 'مش قادر أنزّل الملف هنا. جرّب من كروم.');
+    }
+
     function copyBackupText() {
         var area = $('backupText');
         if (!area) return;
@@ -1798,6 +2031,12 @@
         if (csvBtn) {
             csvBtn.addEventListener('click', function () {
                 exportCsv();
+            });
+        }
+        var xlsxBtn = $('xlsxExport');
+        if (xlsxBtn) {
+            xlsxBtn.addEventListener('click', function () {
+                exportXlsx();
             });
         }
         var toggle = $('backupTextToggle');
