@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v36';
+    var BUILD = 'v37';
 
     /* ---------------- helpers ---------------- */
 
@@ -899,7 +899,12 @@
             .replace(/"/g, '&quot;');
     }
 
-    function reviewLines() {
+    function money(value) {
+        return fmt(round2(Number(value) || 0)) + ' ج.م';
+    }
+
+    /* خلاصة الشهر: خمس حقائق، كل واحدة سطر في جدول */
+    function reviewRows() {
         var items = monthItems();
         if (!items.length) return null;
 
@@ -914,7 +919,7 @@
             var amount = Number(item.amount) || 0;
             total += amount;
             if (!biggest || amount > (Number(biggest.amount) || 0)) biggest = item;
-            if (item.fixed) {
+            if (item.fixed || item.cat === 'bills' || item.cat === 'subs') {
                 bills++;
                 if (!item.paid) {
                     unpaid++;
@@ -926,34 +931,50 @@
         });
 
         var income = Number(store.income[view.month]) || 0;
-        var lines = [];
+        var rows = [];
 
-        /* 1) الإجمالي */
-        lines.push(income > 0
-            ? 'صرفت <b>' + fmt(round2(total)) + ' ج.م</b> من دخل <b>' + fmt(income) + ' ج.م</b>، وفاضلك <b>' + fmt(round2(income - total)) + ' ج.م</b>.'
-            : 'صرفت <b>' + fmt(round2(total)) + ' ج.م</b> على <b>' + items.length + '</b>' + (items.length === 1 ? ' حركة' : ' حركات') + ' الشهر ده.');
+        /* 1) صرفت كام، من دخل كام، وفاضل كام */
+        rows.push({
+            label: 'صرفت',
+            value: money(total),
+            note: income > 0
+                ? 'من دخل ' + money(income) + ' · فاضلك ' + money(income - total)
+                : 'على ' + items.length + (items.length === 1 ? ' حركة' : ' حركات') + ' الشهر ده'
+        });
 
-        /* 2) أكبر تصنيف */
+        /* 2) أكبر تصنيف ونسبته */
         var topKey = null;
         Object.keys(cats).forEach(function (key) {
             if (topKey === null || cats[key] > cats[topKey]) topKey = key;
         });
         if (topKey) {
             var share = total > 0 ? Math.round((cats[topKey] / total) * 100) : 0;
-            lines.push('أكتر حاجة روحت فيها: <b>' + catMeta(topKey).label + '</b> بـ <b>' + fmt(round2(cats[topKey])) + ' ج.م</b> (' + share + '% من اللي صرفته).');
+            rows.push({
+                label: 'أكبر تصنيف',
+                value: money(cats[topKey]),
+                note: catEmoji(topKey) + ' ' + catMeta(topKey).label + ' · ' + share + '% من الصرف'
+            });
         }
 
         /* 3) أكبر مصروف واحد */
         if (biggest) {
-            lines.push('أكبر مصروف واحد: <b>' + esc(biggest.name) + '</b> بـ <b>' + fmt(round2(Number(biggest.amount) || 0)) + ' ج.م</b> يوم ' + dayLabel(biggest.day) + '.');
+            rows.push({
+                label: 'أكبر مصروف',
+                value: money(biggest.amount),
+                name: String(biggest.name || ''),
+                note: biggest.day ? ' · يوم ' + dayLabel(biggest.day) : ''
+            });
         }
 
         /* 4) أكتر حاجة اتغيرت عن الشهر اللي فات */
         var prevKey = shiftMonth(view.month, -1);
         var prevCats = monthCatTotals(prevKey);
-        var prevAny = monthTotalOf(prevKey) > 0;
-        if (!prevAny) {
-            lines.push('مفيش شهر سابق فيه مصاريف، فمفيش مقارنة بالشهر اللي فات.');
+        if (monthTotalOf(prevKey) <= 0) {
+            rows.push({
+                label: 'التغيير عن الشهر اللي فات',
+                value: '—',
+                note: 'مفيش شهر سابق فيه مصاريف'
+            });
         } else {
             var keys = Object.keys(cats);
             Object.keys(prevCats).forEach(function (key) {
@@ -965,28 +986,35 @@
                 if (!best || Math.abs(delta) > Math.abs(best.delta)) best = { key: key, delta: round2(delta) };
             });
             if (best && Math.abs(best.delta) >= 1) {
-                lines.push(best.delta > 0
-                    ? 'أكتر حاجة زادت عن الشهر اللي فات: <b>' + catMeta(best.key).label + '</b> بـ <b>+' + fmt(Math.abs(best.delta)) + ' ج.م</b>.'
-                    : 'أكتر حاجة قلّت عن الشهر اللي فات: <b>' + catMeta(best.key).label + '</b> بـ <b>−' + fmt(Math.abs(best.delta)) + ' ج.م</b>.');
+                rows.push({
+                    label: 'التغيير عن الشهر اللي فات',
+                    value: (best.delta > 0 ? '+' : '−') + fmt(Math.abs(best.delta)) + ' ج.م',
+                    tone: best.delta > 0 ? 'up' : 'down',
+                    note: catEmoji(best.key) + ' ' + catMeta(best.key).label + (best.delta > 0 ? ' · زاد' : ' · قلّ')
+                });
             } else {
-                lines.push('مصاريفك زي الشهر اللي فات تقريباً، مفيش تصنيف اتغير كتير.');
+                rows.push({
+                    label: 'التغيير عن الشهر اللي فات',
+                    value: '—',
+                    note: 'مصاريفك زي الشهر اللي فات تقريباً'
+                });
             }
         }
 
-        /* 5) الفواتير */
-        if (!bills) {
-            lines.push('مفيش فواتير أو اشتراكات متسجلة الشهر ده.');
-        } else if (unpaid === 1) {
-            lines.push('عندك فاتورة واحدة لسه ما اتدفعتش، بـ <b>' + fmt(round2(unpaidTotal)) + ' ج.م</b>.');
-        } else if (unpaid === 2) {
-            lines.push('عندك فاتورتين لسه ما اتدفعوش، بإجمالي <b>' + fmt(round2(unpaidTotal)) + ' ج.م</b>.');
-        } else if (unpaid) {
-            lines.push('عندك <b>' + unpaid + '</b> فواتير لسه ما اتدفعوش، بإجمالي <b>' + fmt(round2(unpaidTotal)) + ' ج.م</b>.');
-        } else {
-            lines.push('كل الفواتير والاشتراكات (<b>' + bills + '</b>) متدفعة. تمام.');
-        }
+        /* 5) الفواتير والاشتراكات */
+        var billsNote;
+        if (!bills) billsNote = 'مفيش فواتير أو اشتراكات متسجلة الشهر ده';
+        else if (!unpaid) billsNote = 'كل الفواتير والاشتراكات متدفعة (' + bills + ')';
+        else if (unpaid === 1) billsNote = 'فاتورة واحدة لسه ما اتدفعتش';
+        else if (unpaid === 2) billsNote = 'فاتورتين لسه ما اتدفعوش';
+        else billsNote = unpaid + ' فواتير لسه ما اتدفعوش';
+        rows.push({
+            label: 'الفواتير والاشتراكات',
+            value: unpaid ? money(unpaidTotal) : '—',
+            note: billsNote
+        });
 
-        return lines;
+        return rows;
     }
 
     function renderReview() {
@@ -995,17 +1023,43 @@
         if (!list) return;
         list.textContent = '';
 
-        var lines = reviewLines();
-        if (!lines) {
+        var rows = reviewRows();
+        if (!rows) {
             if (empty) empty.hidden = false;
             return;
         }
         if (empty) empty.hidden = true;
 
-        lines.forEach(function (html) {
-            var item = document.createElement('li');
-            item.className = 'review-item';
-            item.innerHTML = html;
+        rows.forEach(function (row) {
+            var item = document.createElement('div');
+            item.className = 'rv-row';
+
+            var main = document.createElement('div');
+            main.className = 'rv-main';
+
+            var label = document.createElement('span');
+            label.className = 'rv-label';
+            label.textContent = row.label;
+            main.appendChild(label);
+
+            if (row.note || row.name) {
+                var note = document.createElement('span');
+                note.className = 'rv-note';
+                if (row.name) {
+                    var bdi = document.createElement('bdi');
+                    bdi.textContent = row.name;
+                    note.appendChild(bdi);
+                }
+                if (row.note) note.appendChild(document.createTextNode(row.note));
+                main.appendChild(note);
+            }
+
+            var value = document.createElement('span');
+            value.className = 'rv-value' + (row.tone ? ' is-' + row.tone : '');
+            value.textContent = row.value;
+
+            item.appendChild(main);
+            item.appendChild(value);
             list.appendChild(item);
         });
     }
