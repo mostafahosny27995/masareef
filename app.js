@@ -11,7 +11,7 @@
     var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
-    var BUILD = 'v16';
+    var BUILD = 'v17';
 
     /* ---------------- helpers ---------------- */
 
@@ -1852,8 +1852,6 @@
 
     function bindRefresh() {
         var btn = $('refreshBtn');
-        var label = $('refreshLabel');
-        if (label) label.textContent = 'تحديث ' + BUILD;
         if (!btn) return;
         btn.addEventListener('click', function () {
             refreshApp();

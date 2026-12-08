@@ -151,9 +151,17 @@ bdi {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 32px;
-    padding: 0 12px;
-    font-size: 12px;
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    border-color: rgba(36, 28, 25, 0.22);
+    background: #fff;
+}
+
+.refresh-btn:hover {
+    background: var(--paper-2);
 }
 
 .refresh-btn svg {
