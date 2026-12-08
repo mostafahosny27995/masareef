@@ -147,21 +147,37 @@ bdi {
     flex: none;
 }
 
+.foot-actions {
+    display: flex;
+    justify-content: center;
+    margin: 22px 0 4px;
+}
+
 .refresh-btn {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    height: 34px;
-    padding: 0 14px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ink);
-    border-color: rgba(36, 28, 25, 0.22);
+    justify-content: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 22px;
+    border: 1px solid rgba(36, 28, 25, 0.22);
+    border-radius: 999px;
     background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--shadow-1);
+    transition: background 150ms var(--ease), transform 120ms var(--ease);
 }
 
 .refresh-btn:hover {
     background: var(--paper-2);
+}
+
+.refresh-btn:active {
+    transform: scale(0.98);
 }
 
 .refresh-btn svg {
