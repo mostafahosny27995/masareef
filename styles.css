@@ -140,6 +140,31 @@ bdi {
     flex: none;
 }
 
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12px;
+}
+
+.refresh-btn svg {
+    flex: none;
+}
+
+.refresh-btn.is-busy {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
 /* ---------------- month bar ---------------- */
 
 .monthbar {

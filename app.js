@@ -11,7 +11,7 @@
     var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
-    var BUILD = 'v13';
+    var BUILD = 'v14';
 
     /* ---------------- helpers ---------------- */
 
@@ -1794,6 +1794,59 @@
         showBanner('اتضاف: ' + plain.name + ' ' + fmt(plain.amount) + ' ج.م', plain.id);
     }
 
+    /* ---------------- تحديث يدوي ---------------- */
+
+    /* بيجيب أحدث نسخة مهما كان الكاش: يمسح كاش الـ SW، يشيل التسجيل، يجيب الملفات من الشبكة، ويعيد التحميل */
+    function refreshApp() {
+        var btn = $('refreshBtn');
+        var label = $('refreshLabel');
+        if (btn) btn.classList.add('is-busy');
+        if (label) label.textContent = 'بحدث…';
+
+        var files = ['./index.html', './app.js', './styles.css', './fonts.css', './parser.js', './sw.js', './manifest.json'];
+
+        var clearServiceWorker = function () {
+            var regs = (navigator.serviceWorker && navigator.serviceWorker.getRegistrations)
+                ? navigator.serviceWorker.getRegistrations()
+                : Promise.resolve([]);
+            return regs.then(function (list) {
+                return Promise.all(list.map(function (reg) {
+                    return reg.unregister().catch(function () { return false; });
+                }));
+            }).catch(function () { return null; });
+        };
+
+        var clearCaches = function () {
+            if (!window.caches || !caches.keys) return Promise.resolve(null);
+            return caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (key) {
+                    return caches.delete(key).catch(function () { return false; });
+                }));
+            }).catch(function () { return null; });
+        };
+
+        clearServiceWorker().then(clearCaches).then(function () {
+            return Promise.all(files.map(function (path) {
+                return fetch(path, { cache: 'reload' }).catch(function () { return null; });
+            }));
+        }).then(function () {
+            var url = location.pathname + '?r=' + Date.now() + (location.hash || '');
+            location.replace(url);
+        }).catch(function () {
+            location.reload();
+        });
+    }
+
+    function bindRefresh() {
+        var btn = $('refreshBtn');
+        var label = $('refreshLabel');
+        if (label) label.textContent = 'تحديث ' + BUILD;
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+            refreshApp();
+        });
+    }
+
     /* ---------------- PWA ---------------- */
 
     function registerServiceWorker() {
@@ -1901,6 +1954,7 @@
         loadMonth();
         maybeSeedDemo();
         bind();
+        bindRefresh();
         bindPhoto();
         bindBackup();
         bindInstall();

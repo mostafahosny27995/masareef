@@ -30,7 +30,13 @@
                 <p class="brand-tag">كل جنيه بيطلع منك في مكان واحد</p>
             </div>
         </div>
-        <button id="installBtn" class="ghost-btn install-btn" type="button" hidden>ثبّت التطبيق</button>
+        <div class="topbar-actions">
+            <button id="refreshBtn" class="ghost-btn refresh-btn" type="button" aria-label="جيب أحدث نسخة من التطبيق">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M20 4.5V10h-5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <span id="refreshLabel">تحديث</span>
+            </button>
+            <button id="installBtn" class="ghost-btn install-btn" type="button" hidden>ثبّت التطبيق</button>
+        </div>
     </header>
 
     <div class="layout">
