@@ -2418,3 +2418,56 @@ bdi {
         line-height: 1.7;
     }
 }
+
+/* ---------- language switch ---------- */
+.lang-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+}
+.lang-btn {
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line, #E3D9CB);
+    background: var(--card, #fff);
+    color: var(--ink, #2B2B2B);
+    font: inherit;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+}
+.lang-btn.is-on {
+    background: var(--accent, #E36D42);
+    border-color: var(--accent, #E36D42);
+    color: #fff;
+}
+
+/* ---------- English (LTR) ---------- */
+html[dir="ltr"] body {
+    direction: ltr;
+}
+html[dir="ltr"] .app,
+html[dir="ltr"] .card,
+html[dir="ltr"] .sheet,
+html[dir="ltr"] .row,
+html[dir="ltr"] .tabs {
+    text-align: left;
+}
+html[dir="ltr"] .tabs { direction: ltr; }
+html[dir="ltr"] .card-head { flex-direction: row; }
+html[dir="ltr"] .amount,
+html[dir="ltr"] .num { direction: ltr; unicode-bidi: isolate; }
+html[dir="ltr"] .h1, html[dir="ltr"] h1, html[dir="ltr"] h2, html[dir="ltr"] h3 { letter-spacing: 0; }
+html[dir="ltr"] .tab span { white-space: nowrap; }
+html[dir="ltr"] .monthbar { direction: ltr; }
+html[dir="ltr"] .chip { direction: ltr; }
+
+/* ---------- topbar fit (both languages) ---------- */
+.brand-copy { overflow: hidden; }
+.brand-name { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[dir="ltr"] .topbar { column-gap: 8px; }
+html[dir="ltr"] .brand-name { font-size: 18px; padding: 1px 9px; }
+html[dir="ltr"] .topbar-actions .refresh-btn { padding-inline: 10px; }
+html[dir="ltr"] .install-btn { padding-inline: 10px; }

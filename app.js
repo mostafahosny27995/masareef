@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v65';
+    var BUILD = 'v66';
 
     /* ---------------- helpers ---------------- */
 
@@ -398,6 +398,7 @@
             main.className = 'bill-main';
             var name = document.createElement('span');
             name.className = 'bill-name';
+            name.setAttribute('data-user', '');
             name.textContent = item.name;
             var meta = document.createElement('span');
             meta.className = 'bill-meta';
@@ -491,6 +492,7 @@
             var nameCell = makeCell('td-name', 'cell');
             var name = document.createElement('span');
             name.className = 'name';
+            name.setAttribute('data-user', '');
             name.textContent = item.name;
             var tag = document.createElement('span');
             tag.className = 'tag' + (item.fixed && item.paid ? ' is-paid' : '');
@@ -1079,6 +1081,7 @@
                 note.className = 'rv-note';
                 if (row.name) {
                     var bdi = document.createElement('bdi');
+                    bdi.setAttribute('data-user', '');
                     bdi.textContent = row.name;
                     note.appendChild(bdi);
                 }
@@ -1167,6 +1170,7 @@
             main.className = 'recur-main';
             var name = document.createElement('span');
             name.className = 'recur-name';
+            name.setAttribute('data-user', '');
             name.textContent = row.name;
             var meta = document.createElement('span');
             meta.className = 'recur-meta';
@@ -1307,6 +1311,19 @@
         if (!bar) return;
         var height = Math.round(bar.getBoundingClientRect().height);
         document.documentElement.style.setProperty('--tabbar-h', height + 'px');
+    }
+
+    function bindLangSwitch() {
+        var btns = document.querySelectorAll('[data-lang]');
+        var now = (window.MasareefI18n && window.MasareefI18n.lang) ? window.MasareefI18n.lang() : 'ar';
+        for (var i = 0; i < btns.length; i++) {
+            var btn = btns[i];
+            if (btn.getAttribute('data-lang') === now) btn.classList.add('is-on');
+            btn.addEventListener('click', function () {
+                var pick = this.getAttribute('data-lang');
+                if (window.MasareefI18n) window.MasareefI18n.setLang(pick);
+            });
+        }
     }
 
     function bindTabs() {
@@ -4330,6 +4347,7 @@
         bindRecurring();
         bindSearch();
         bindTabs();
+        bindLangSwitch();
         bindInstall();
         bindTelegram();
         tgRender();
