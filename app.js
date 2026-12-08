@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v61';
+    var BUILD = 'v62';
 
     /* ---------------- helpers ---------------- */
 
@@ -2533,7 +2533,7 @@
 
     /* ---------------- التعرف على الصوت على السيرفر ---------------- */
     /* سيب اللينك فاضي لحد ما الـ Worker ينتشر. وهو فاضي، الموقع بيستخدم محرك المتصفح بس. */
-    var STT_ENDPOINT = '';
+    var STT_ENDPOINT = 'https://masareef-stt.masareef-hosny.workers.dev/';
     /* مفتاح مشترك مع الـ Worker، لازم يتغير في الملفين مع بعض */
     var STT_TOKEN_KEY = 'masareef-stt-2026-12';
     var STT_TIMEOUT_MS = 20000;
