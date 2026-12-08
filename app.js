@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v57';
+    var BUILD = 'v58';
 
     /* ---------------- helpers ---------------- */
 
@@ -2581,6 +2581,26 @@
         return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Snapchat/i.test(ua);
     }
 
+    /* الآيفون ليه حكاية لوحده: التعرف على الصوت بيشتغل في Safari بس،
+       وفي أي متصفح تاني أو جوه تطبيق (WKWebView) بيكون موجود بالاسم وبس. */
+    function detectPlatform() {
+        var ua = navigator.userAgent || '';
+        var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        var otherIOSBrowser = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//i.test(ua);
+        var safari = /Safari\//.test(ua) && !/Chrome|Chromium|Android/i.test(ua) && !otherIOSBrowser;
+        var inApp = isInAppBrowser();
+        var standalone = (navigator.standalone === true) || !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+        return {
+            ios: ios,
+            safari: safari,
+            inApp: inApp,
+            webview: ios && (otherIOSBrowser || inApp),
+            standalone: standalone
+        };
+    }
+
+    var platformInfo = detectPlatform();
+
     function micPromptCount() {
         try {
             return parseInt(localStorage.getItem(MIC_PROMPT_KEY) || '0', 10) || 0;
@@ -2749,23 +2769,44 @@
     }
 
     function errorMessageFor(code) {
+        var ios = platformInfo.ios;
         switch (code) {
             case 'not-allowed':
                 return {
-                    text: 'المتصفح مش سامح للموقع يستخدم المايك. اضغط على أيقونة الإعدادات أو علامة القفل جنب عنوان الموقع، اختار «الأذونات»، فعّل «المايك»، واعمل تحديث للصفحة.',
+                    text: ios
+                        ? 'الآيفون رافض المايك للموقع ده. اضغط على زر «aA» جنب العنوان، اختار «إعدادات الموقع» Website Settings، وخلي «المايك» Microphone على «اسمح» Allow، وبعدين جرّب تاني.'
+                        : 'المتصفح مش سامح للموقع يستخدم المايك. اضغط على أيقونة الإعدادات أو علامة القفل جنب عنوان الموقع، اختار «الأذونات»، فعّل «المايك»، واعمل تحديث للصفحة.',
                     code: code,
                     app: false
                 };
             case 'service-not-allowed':
-                return { text: 'المتصفح مش سامح لخدمة التعرف على الصوت تشتغل. جرّب الصوت من التطبيق.', code: code, app: true };
+                return {
+                    text: ios
+                        ? 'خدمة التعرف على الصوت مش متاحة على الآيفون. اتأكد إن Siri و«الإملاء» شغالين من الإعدادات ← عام ← لوحة المفاتيح ← تفعيل الإملاء، وبعدين جرّب تاني.'
+                        : 'المتصفح مش سامح لخدمة التعرف على الصوت تشتغل. جرّب الصوت من التطبيق.',
+                    code: code,
+                    app: !ios
+                };
             case 'no-speech':
                 return { text: 'ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', code: code, app: false };
             case 'audio-capture':
                 return { text: 'المتصفح بدأ التعرف بس مش قادر يوصل للمايك. غالبًا مايك تاني شغال أو إذن المايك مش متظبط للجهاز.', code: code, app: true };
             case 'network':
-                return { text: 'خدمة التعرف على الصوت في المتصفح مش واصلة للإنترنت. التطبيق بيستخدم خدمة الصوت اللي جوه الموبايل، فجرّبه من هناك.', code: code, app: true };
+                return {
+                    text: ios
+                        ? 'التعرف على الصوت على الآيفون محتاج إنترنت وشغّل خدمة Siri. اتأكد من الاتصال وإن Siri شغال، وجرب تاني.'
+                        : 'خدمة التعرف على الصوت في المتصفح مش واصلة للإنترنت. التطبيق بيستخدم خدمة الصوت اللي جوه الموبايل، فجرّبه من هناك.',
+                    code: code,
+                    app: !ios
+                };
             case 'language-not-supported':
-                return { text: 'التعرف على العربي مش متاح على الجهاز ده. جرّب الصوت من التطبيق.', code: code, app: true };
+                return {
+                    text: ios
+                        ? 'الآيفون مش بيدعم التعرف على العربي هنا. اتأكد إن لغة الإملاء فيها العربي، أو اكتب المصروف بنفسك تحت.'
+                        : 'التعرف على العربي مش متاح على الجهاز ده. جرّب الصوت من التطبيق.',
+                    code: code,
+                    app: !ios
+                };
             default:
                 return { text: 'حصلت مشكلة في التسجيل. جرب تاني أو استخدم التطبيق.', code: code || 'unknown', app: true };
         }
@@ -2791,10 +2832,26 @@
             return;
         }
 
+        if (platformInfo.webview) {
+            voiceError('الإدخال بالصوت على الآيفون بيشتغل في Safari بس. انت فاتح اللينك من جوه تطبيق تاني، فالتعرف على الصوت مش هيشتغل هنا. اضغط على النقط اللي فوق واختار «فتح في Safari»، أو اكتب المصروف بنفسك تحت.', { code: 'ios-needs-safari' });
+            return;
+        }
+
         retried = false;
         starting = true;
         setListening(true);
         armMax();
+
+        if (platformInfo.ios && platformInfo.standalone) {
+            setMicNote('لو الإدخال بالصوت مش شغال وانت فاتح التطبيق من الشاشة الرئيسية، افتح اللينك في Safari — الآيفون بيمنع الصوت جوه التطبيقات المتثبتة.');
+        }
+
+        if (platformInfo.safari) {
+            /* سفاري بيرفض start لو اتنادى بعد انتظار، فلازم يبدأ جوه الضغطة نفسها */
+            beginRecognition();
+            return;
+        }
+
         prepareAndStart();
     }
 
@@ -3284,6 +3341,15 @@
         });
 
         $('micBtn').addEventListener('click', startVoice);
+
+        $('sheet').addEventListener('focusin', function (event) {
+            var field = event.target;
+            if (!field || !/^(INPUT|TEXTAREA)$/.test(field.tagName)) return;
+            /* الآيفون بيفتح الكيبورد فوق الصفحة، فبنقرّب الخانة اللي اتلمست */
+            setTimeout(function () {
+                try { field.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (error) { /* ignore */ }
+            }, 320);
+        });
 
         $('sheetHeardInput').addEventListener('input', function () {
             fitHeardInput();

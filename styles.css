@@ -41,6 +41,7 @@ html {
 body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     background:
         radial-gradient(120% 60% at 50% -10%, #fff6e8 0%, rgba(255, 246, 232, 0) 60%),
         var(--paper);
@@ -1759,7 +1760,10 @@ bdi {
     min-width: 0;
     max-width: 460px;
     max-height: 92vh;
+    max-height: 92dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
     border-radius: 26px 26px 0 0;
     background: var(--card);
@@ -2373,4 +2377,28 @@ bdi {
     color: var(--ink-3);
     line-height: 1.7;
     text-align: center;
+}
+
+/* ---------------- آيفون: أهداف لمس أكبر وشاشة أصغر ---------------- */
+@media (max-width: 480px) {
+    .chip {
+        height: 40px;
+        padding: 0 15px;
+        font-size: 14.5px;
+    }
+
+    .round-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .tab {
+        min-height: 46px;
+        padding: 8px 2px 6px;
+    }
+
+    .voice-error .link-btn,
+    .voice-note {
+        line-height: 1.7;
+    }
 }
