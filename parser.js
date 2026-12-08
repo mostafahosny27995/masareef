@@ -20,7 +20,7 @@
         { key: 'shopping', label: 'تسوق', color: '#987FA0', emoji: '🛒' },
         { key: 'fun', label: 'ترفيه', color: '#A8AF6D', emoji: '🎬' },
         { key: 'transfer', label: 'تحويل لشخص', color: '#4C9A93', emoji: '💸' },
-        { key: 'other', label: 'تاني', color: '#7F9C7D', emoji: '✨' }
+        { key: 'other', label: 'أخرى', color: '#7F9C7D', emoji: '✨' }
     ];
 
     /* الكلمات مكتوبة بعد التطبيع: ة→ه ، ى→ي ، أإآ→ا ، من غير تشكيل */
