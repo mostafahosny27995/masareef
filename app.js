@@ -12,8 +12,9 @@
     var STORE_KEY = 'masareef.v1';
     var MONTH_KEY = 'masareef.month';
     var BACKUP_KEY = 'masareef.lastBackup';
+    var BUDGET_KEY = 'masareef.budgets';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v22';
+    var BUILD = 'v23';
 
     /* ---------------- helpers ---------------- */
 
@@ -118,6 +119,34 @@
         confirmId: null,
         confirmTimer: null
     };
+
+    var budgets = {};
+
+    function loadBudgets() {
+        budgets = {};
+        try {
+            var raw = localStorage.getItem(BUDGET_KEY);
+            var data = raw ? JSON.parse(raw) : null;
+            if (data && typeof data === 'object') {
+                Object.keys(data).forEach(function (key) {
+                    var value = round2(Number(data[key]) || 0);
+                    if (value > 0) budgets[key] = value;
+                });
+            }
+        } catch (error) {
+            budgets = {};
+        }
+    }
+
+    function saveBudgets() {
+        try {
+            localStorage.setItem(BUDGET_KEY, JSON.stringify(budgets));
+            return true;
+        } catch (error) {
+            toast('مش قادر أحفظ الميزانيات على الجهاز ده.');
+            return false;
+        }
+    }
 
     function loadMonth() {
         try {
@@ -444,6 +473,164 @@
         });
     }
 
+    function budgetFor(cat) {
+        var value = Number(budgets[cat]);
+        return isFinite(value) && value > 0 ? value : 0;
+    }
+
+    function catSpent(month, cat) {
+        var sum = 0;
+        store.items.forEach(function (item) {
+            if (item.month === month && (item.cat || 'other') === cat) sum += Number(item.amount) || 0;
+        });
+        return round2(sum);
+    }
+
+    function renderBudgets() {
+        var list = $('budgetList');
+        if (!list) return;
+        list.textContent = '';
+
+        var rows = CATEGORIES.filter(function (category) {
+            return budgetFor(category.key) > 0;
+        }).map(function (category) {
+            var budget = budgetFor(category.key);
+            var spent = catSpent(view.month, category.key);
+            return {
+                key: category.key,
+                label: category.label,
+                color: category.color,
+                budget: budget,
+                spent: spent,
+                pct: budget > 0 ? (spent / budget) * 100 : 0
+            };
+        }).sort(function (x, y) {
+            return y.pct - x.pct;
+        });
+
+        $('budgetEmpty').hidden = rows.length > 0;
+        if (!rows.length) return;
+
+        rows.forEach(function (row) {
+            var item = document.createElement('div');
+            item.className = 'bud-row';
+
+            var top = document.createElement('div');
+            top.className = 'bd-top';
+
+            var name = document.createElement('span');
+            name.className = 'bd-name';
+            var dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.style.background = row.color;
+            name.appendChild(dot);
+            name.appendChild(document.createTextNode(row.label));
+
+            var value = document.createElement('span');
+            value.className = 'bd-value';
+            var amount = document.createElement('span');
+            amount.className = 'bud-amount';
+            amount.textContent = fmt(row.spent) + ' من ' + fmt(row.budget);
+            value.appendChild(amount);
+
+            if (row.pct >= 100) {
+                var over = document.createElement('span');
+                over.className = 'bud-flag is-over';
+                over.textContent = 'عدّيت الميزانية';
+                value.appendChild(over);
+            } else if (row.pct >= 80) {
+                var warn = document.createElement('span');
+                warn.className = 'bud-flag is-warn';
+                warn.textContent = Math.round(row.pct) + '%';
+                value.appendChild(warn);
+            } else {
+                var pct = document.createElement('span');
+                pct.className = 'bd-pct';
+                pct.textContent = Math.round(row.pct) + '%';
+                value.appendChild(pct);
+            }
+
+            top.appendChild(name);
+            top.appendChild(value);
+
+            var track = document.createElement('div');
+            track.className = 'bd-track';
+            var fill = document.createElement('span');
+            fill.className = 'bd-fill';
+            fill.style.width = Math.max(3, Math.min(100, row.pct)) + '%';
+            fill.style.background = row.pct >= 100 ? 'var(--red)' : (row.pct >= 80 ? 'var(--gold)' : row.color);
+            track.appendChild(fill);
+
+            item.appendChild(top);
+            item.appendChild(track);
+            list.appendChild(item);
+        });
+    }
+
+    function renderBudgetForm() {
+        var box = $('budgetInputs');
+        if (!box) return;
+        box.textContent = '';
+        CATEGORIES.forEach(function (category) {
+            var label = document.createElement('label');
+            label.className = 'budget-field';
+
+            var name = document.createElement('span');
+            name.textContent = category.label;
+
+            var input = document.createElement('input');
+            input.type = 'number';
+            input.inputMode = 'decimal';
+            input.min = '0';
+            input.step = '50';
+            input.dir = 'ltr';
+            input.placeholder = 'من غير سقف';
+            input.setAttribute('data-budget-cat', category.key);
+            var current = budgetFor(category.key);
+            if (current > 0) input.value = String(current);
+
+            label.appendChild(name);
+            label.appendChild(input);
+            box.appendChild(label);
+        });
+    }
+
+    function bindBudgets() {
+        var edit = $('budgetEdit');
+        var form = $('budgetForm');
+        var save = $('budgetSave');
+        var cancel = $('budgetCancel');
+        if (!edit || !form) return;
+
+        edit.addEventListener('click', function () {
+            var willOpen = form.hidden;
+            if (willOpen) renderBudgetForm();
+            form.hidden = !willOpen;
+        });
+
+        if (cancel) {
+            cancel.addEventListener('click', function () {
+                form.hidden = true;
+            });
+        }
+
+        if (save) {
+            save.addEventListener('click', function () {
+                var inputs = $('budgetInputs').querySelectorAll('[data-budget-cat]');
+                var next = {};
+                Array.prototype.forEach.call(inputs, function (input) {
+                    var key = input.getAttribute('data-budget-cat');
+                    var value = round2(Number(input.value) || 0);
+                    if (value > 0) next[key] = value;
+                });
+                budgets = next;
+                if (saveBudgets()) toast('اتحفظت الميزانيات.');
+                form.hidden = true;
+                renderBudgets();
+            });
+        }
+    }
+
     function renderChips() {
         var catChips = $('catChips');
         catChips.textContent = '';
@@ -471,6 +658,7 @@
         renderUnpaid();
         renderTable();
         renderBreakdown();
+        renderBudgets();
         renderChips();
     }
 
@@ -1045,6 +1233,7 @@
 
     function addItem(data) {
         var record = buildRecord(data);
+        var before = catSpent(record.month, record.cat || 'other');
         store.items.unshift(record);
         save();
         if (record.month !== view.month) {
@@ -1052,7 +1241,20 @@
             saveMonth();
         }
         renderAll();
-        toast('اتضاف: ' + record.name + ' ' + fmt(record.amount) + ' ج.م');
+        var message = 'اتضاف: ' + record.name + ' ' + fmt(record.amount) + ' ج.م';
+        var budget = budgetFor(record.cat || 'other');
+        if (budget > 0) {
+            var after = catSpent(record.month, record.cat || 'other');
+            var pctBefore = (before / budget) * 100;
+            var pctAfter = (after / budget) * 100;
+            var label = catMeta(record.cat || 'other').label;
+            if (pctAfter >= 100 && pctBefore < 100) {
+                message += ' — عدّيت ميزانية ' + label;
+            } else if (pctAfter >= 80 && pctBefore < 80) {
+                message += ' — ' + label + ' وصل ' + Math.round(pctAfter) + '% من الميزانية';
+            }
+        }
+        toast(message);
         tgNotify(record);
         return record;
     }
@@ -2034,6 +2236,7 @@
             tag.hidden = false;
         }
         load();
+        loadBudgets();
         loadMonth();
         maybeSeedDemo();
         bind();
@@ -2041,6 +2244,7 @@
         bindPhoto();
         bindBackup();
         bindBackupReminder();
+        bindBudgets();
         bindInstall();
         bindTelegram();
         tgRender();

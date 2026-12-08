@@ -1123,6 +1123,100 @@ bdi {
     transition: width 400ms var(--ease);
 }
 
+/* ---------------- budgets ---------------- */
+
+.budget-edit {
+    flex: none;
+    height: 34px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.budget-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.bud-amount {
+    font-variant-numeric: tabular-nums;
+}
+
+.bud-flag {
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 1px 7px;
+    border-radius: 999px;
+}
+
+.bud-flag.is-warn {
+    color: #8a6a1f;
+    background: var(--gold-soft);
+}
+
+.bud-flag.is-over {
+    color: var(--red);
+    background: var(--red-soft);
+}
+
+.budget-form {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-soft);
+}
+
+.budget-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+}
+
+.budget-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.budget-field span {
+    font-size: 12px;
+    color: var(--ink-2);
+}
+
+.budget-field input {
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--card);
+    font: inherit;
+    font-size: 13.5px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.budget-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.budget-form-actions .primary-btn {
+    flex: 1 1 auto;
+    height: 44px;
+}
+
+.budget-form-actions .ghost-btn {
+    flex: none;
+    height: 44px;
+}
+
+@media (max-width: 360px) {
+    .budget-inputs {
+        grid-template-columns: 1fr;
+    }
+}
+
 .foot {
     font-size: 11.5px;
     line-height: 1.8;
