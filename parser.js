@@ -73,7 +73,18 @@
         thousand: 1000, grand: 1000 };
 
     /* إنجليزي: hundred بتتضرب زي الألف — وكمان صيغ المية اللي محرك الصوت بيرجّعها */
-    var HUNDREDS = { hundred: 100, ميه: 100, مية: 100, مياه: 100, مائة: 100, مائه: 100 };
+    var HUNDREDS = { hundred: 100 };
+
+    /* محرك الصوت بيفصل "تلاتمية" لكلمتين: بنلزقهم قبل التحليل عشان ميطلعش اسم مصروف "مية" */
+    var HUNDRED_PHRASES = [
+        ['تلات مياه', 'تلاتميه'], ['تلات ميه', 'تلاتميه'], ['تلات مية', 'تلاتميه'],
+        ['اربع مياه', 'ربعميه'], ['اربع ميه', 'ربعميه'], ['اربع مية', 'ربعميه'],
+        ['خمس مياه', 'خمسميه'], ['خمس ميه', 'خمسميه'], ['خمس مية', 'خمسميه'],
+        ['ست مياه', 'ستميه'], ['ست ميه', 'ستميه'], ['ست مية', 'ستميه'],
+        ['سبع مياه', 'سبعميه'], ['سبع ميه', 'سبعميه'], ['سبع مية', 'سبعميه'],
+        ['تمن مياه', 'تمنميه'], ['تمن ميه', 'تمنميه'], ['تمن مية', 'تمنميه'],
+        ['تسع مياه', 'تسعميه'], ['تسع ميه', 'تسعميه'], ['تسع مية', 'تسعميه']
+    ];
 
     var FRACTIONS = { نص: 0.5, ربع: 0.25, تلت: 1 / 3 };
 
@@ -129,7 +140,11 @@
 
     /* نص "ناعم": أرقام لاتيني + مسافات حول الأرقام + فواصل عربية تبقى مسافات */
     function softNormalize(text) {
-        return toLatinDigits(String(text || '').toLowerCase())
+        var prepared = String(text || '').toLowerCase();
+        for (var hp = 0; hp < HUNDRED_PHRASES.length; hp++) {
+            prepared = prepared.split(HUNDRED_PHRASES[hp][0]).join(HUNDRED_PHRASES[hp][1]);
+        }
+        return toLatinDigits(prepared)
             .replace(/[\u066C,£$€]/g, '')
             .replace(/[\u066C,]/g, '')
             .replace(/\u066B/g, '.')
@@ -184,7 +199,26 @@
         return used ? total : null;
     }
 
+    /* كلمات الأعداد متبقاش دليل على تصنيف: "الاتمية" مش معناها ميه */
+    var NUMBER_STOP = (function () {
+        var keep = { 'ميه': 1, 'مية': 1, 'مياه': 1, 'ماء': 1 };
+        var out = {};
+        Object.keys(WORDS).forEach(function (k) { if (!keep[k] && k.length > 1) out[k] = 1; });
+        Object.keys(THOUSANDS).forEach(function (k) { out[k] = 1; });
+        return out;
+    })();
+
+    function stripNumbers(normText) {
+        var parts = String(normText || '').split(' ');
+        var kept = [];
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i] && !NUMBER_STOP[parts[i]]) kept.push(parts[i]);
+        }
+        return kept.join(' ');
+    }
+
     function matchCategory(normText) {
+        normText = stripNumbers(normText);
         for (var c = 0; c < KEYWORDS.length; c++) {
             var key = KEYWORDS[c][0];
             var words = KEYWORDS[c][1].slice().sort(function (a, b) { return b.length - a.length; });
