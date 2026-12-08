@@ -3,7 +3,7 @@
    يخلي التطبيق يفتح من الشاشة الرئيسية حتى من غير نت.
    ========================================================= */
 
-var VERSION = 'masareef-v46';
+var VERSION = 'masareef-v47';
 var SHELL = [
     './',
     './index.html',
@@ -17,14 +17,9 @@ var SHELL = [
     './icons/icon-maskable-512.png',
     './icons/apple-touch-icon-180.png',
     './icons/favicon-64.png',
-    './fonts/plex-400-arabic.woff2',
-    './fonts/plex-400-latin.woff2',
-    './fonts/plex-500-arabic.woff2',
-    './fonts/plex-500-latin.woff2',
-    './fonts/plex-600-arabic.woff2',
-    './fonts/plex-600-latin.woff2',
-    './fonts/plex-700-arabic.woff2',
-    './fonts/plex-700-latin.woff2'
+    './fonts/cairo-arabic.woff2',
+    './fonts/cairo-latin-ext.woff2',
+    './fonts/cairo-latin.woff2'
 ];
 
 self.addEventListener('install', function (event) {

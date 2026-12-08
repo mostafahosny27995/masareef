@@ -45,11 +45,10 @@ body {
         radial-gradient(120% 60% at 50% -10%, #fff6e8 0%, rgba(255, 246, 232, 0) 60%),
         var(--paper);
     color: var(--ink);
-    font-family: 'Plex Arabic', 'SF Arabic', 'Geeza Pro', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
-    font-size: 16px;
+    font-family: 'Cairo', 'SF Arabic', 'Geeza Pro', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
+    font-size: 17px;
     font-weight: 500;
     line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
 }
 
@@ -130,7 +129,7 @@ bdi {
 /* اسم التطبيق في إطار رفيع ذهبي — والـ line-height واسع عشان الحروف العربي متتقصّش */
 .brand-name {
     align-self: flex-start;
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 700;
     line-height: 1.6;
     padding: 1px 11px;
@@ -143,7 +142,7 @@ bdi {
 }
 
 .brand-tag {
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     line-height: 1.45;
     white-space: normal;
@@ -174,7 +173,7 @@ bdi {
     background: #fff;
     color: var(--ink);
     font: inherit;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     cursor: pointer;
     box-shadow: var(--shadow-1);
@@ -198,7 +197,7 @@ bdi {
     height: 38px;
     padding: 0 14px;
     gap: 6px;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .refresh-btn.is-busy {
@@ -223,7 +222,7 @@ bdi {
 .reminder-text {
     flex: 1 1 auto;
     min-width: 0;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--ink-2);
     line-height: 1.35;
@@ -241,7 +240,7 @@ bdi {
     background: var(--ink);
     color: #fff;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -264,7 +263,7 @@ bdi {
     border-radius: 999px;
     background: transparent;
     color: var(--ink-3);
-    font-size: 19px;
+    font-size: 20px;
     line-height: 1;
     cursor: pointer;
 }
@@ -297,13 +296,13 @@ bdi {
 }
 
 .month-label {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     white-space: nowrap;
 }
 
 .month-hint {
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--ink-3);
     white-space: nowrap;
 }
@@ -336,7 +335,7 @@ bdi {
     border: none;
     background: none;
     color: var(--ink-2);
-    font-size: 12.5px;
+    font-size: 13.5px;
     text-decoration: underline;
     text-underline-offset: 4px;
     cursor: pointer;
@@ -367,26 +366,26 @@ bdi {
 }
 
 .card-eyebrow {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink-3);
     margin-bottom: 2px;
 }
 
 .card-title {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 600;
     line-height: 1.25;
 }
 
 .card-sub {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--ink-3);
     margin-top: 2px;
 }
 
 .empty {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--ink-3);
     line-height: 1.7;
     padding: 6px 2px 2px;
@@ -445,7 +444,7 @@ bdi {
 }
 
 .hero-label {
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: rgba(248, 242, 234, 0.78);
 }
 
@@ -460,7 +459,7 @@ bdi {
 }
 
 .hero-cur {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 400;
     color: rgba(248, 242, 234, 0.78);
     margin-inline-start: 7px;
@@ -474,7 +473,7 @@ bdi {
     border: 1px solid rgba(248, 242, 234, 0.16);
     background: rgba(248, 242, 234, 0.1);
     color: #f7e6ae;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     margin-top: 2px;
@@ -526,13 +525,13 @@ bdi {
 }
 
 .stat-label {
-    font-size: 11.5px;
+    font-size: 13px;
     color: rgba(248, 242, 234, 0.74);
     white-space: nowrap;
 }
 
 .stat-value {
-    font-size: 16.5px;
+    font-size: 17.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -551,7 +550,7 @@ bdi {
 .hero-note {
     position: relative;
     margin-top: 14px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     line-height: 1.6;
     color: rgba(248, 242, 234, 0.8);
 }
@@ -578,7 +577,7 @@ bdi {
 }
 
 .income-field .unit {
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
 }
 
@@ -590,7 +589,7 @@ bdi {
     background: var(--paper);
     padding: 0 12px;
     font: inherit;
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 600;
     color: var(--ink);
     text-align: center;
@@ -618,7 +617,7 @@ bdi {
     border-radius: 999px;
     background: rgba(201, 162, 77, 0.16);
     color: #6d5214;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 600;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -649,7 +648,7 @@ bdi {
 
 .bill-name {
     display: block;
-    font-size: 14.5px;
+    font-size: 15.5px;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -658,7 +657,7 @@ bdi {
 
 .bill-meta {
     display: block;
-    font-size: 11.5px;
+    font-size: 13px;
     color: var(--ink-3);
 }
 
@@ -670,7 +669,7 @@ bdi {
 }
 
 .bill-amount {
-    font-size: 14.5px;
+    font-size: 15.5px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -748,12 +747,12 @@ bdi {
 }
 
 .voice-title {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 600;
 }
 
 .voice-sub {
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     margin-top: 2px;
     line-height: 1.5;
@@ -790,7 +789,7 @@ bdi {
 }
 
 .live-text {
-    font-size: 13.5px;
+    font-size: 14.5px;
     line-height: 1.5;
     color: #6f571d;
     min-width: 0;
@@ -803,7 +802,7 @@ bdi {
     background: var(--red-soft);
     border: 1px solid rgba(192, 69, 63, 0.22);
     color: #8a2f2a;
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.65;
 }
 
@@ -825,7 +824,7 @@ bdi {
     align-items: center;
     gap: 12px;
     margin: 20px 0 14px;
-    font-size: 11.5px;
+    font-size: 13px;
     color: var(--ink-3);
 }
 
@@ -858,7 +857,7 @@ bdi {
 }
 
 .field-label {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink-2);
 }
 
@@ -870,7 +869,7 @@ bdi {
     background: #fff;
     padding: 0 14px;
     font: inherit;
-    font-size: 16px;
+    font-size: 17px;
     color: var(--ink);
     transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
@@ -898,7 +897,7 @@ bdi {
     border-radius: 999px;
     background: #fff;
     color: var(--ink-2);
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     white-space: nowrap;
     transition: background 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
@@ -916,7 +915,7 @@ bdi {
 
 .chips-filters .chip {
     height: 30px;
-    font-size: 12px;
+    font-size: 13px;
     padding: 0 12px;
 }
 
@@ -931,7 +930,7 @@ bdi {
     border-radius: 15px;
     background: var(--ink);
     color: var(--cream);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     cursor: pointer;
     box-shadow: 0 14px 30px -18px rgba(36, 28, 25, 0.9);
@@ -953,7 +952,7 @@ bdi {
     border-radius: 999px;
     background: #fff;
     color: var(--ink-2);
-    font-size: 12.5px;
+    font-size: 13.5px;
     cursor: pointer;
     transition: background 150ms var(--ease);
 }
@@ -963,7 +962,7 @@ bdi {
 }
 
 .form-error {
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--red);
 }
 
@@ -1006,7 +1005,7 @@ bdi {
     padding: 10px 14px;
     background: var(--paper-2);
     border-bottom: 1px solid rgba(36, 28, 25, 0.09);
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--ink-3);
 }
@@ -1034,7 +1033,7 @@ bdi {
 }
 
 .name {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
@@ -1044,7 +1043,7 @@ bdi {
     border-radius: 999px;
     background: var(--paper-2);
     color: var(--ink-3);
-    font-size: 10.5px;
+    font-size: 12px;
     white-space: nowrap;
 }
 
@@ -1063,7 +1062,7 @@ bdi {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-2);
     white-space: nowrap;
 }
@@ -1077,7 +1076,7 @@ bdi {
 
 .td-date {
     display: none;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink-3);
     white-space: nowrap;
 }
@@ -1085,7 +1084,7 @@ bdi {
 .td-amount {
     grid-area: amount;
     text-align: end;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -1107,7 +1106,7 @@ bdi {
     border-radius: 999px;
     background: #fff;
     color: var(--ink-2);
-    font-size: 11.5px;
+    font-size: 13px;
     cursor: pointer;
     white-space: nowrap;
     transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
@@ -1149,7 +1148,7 @@ bdi {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
 }
 
@@ -1157,7 +1156,7 @@ bdi {
     display: flex;
     align-items: baseline;
     gap: 7px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-2);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -1186,7 +1185,7 @@ bdi {
 .recur-add {
     flex: none;
     height: 34px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 600;
 }
 
@@ -1213,14 +1212,14 @@ bdi {
 
 .recur-name {
     display: block;
-    font-size: 13.5px;
+    font-size: 14.5px;
     font-weight: 600;
     line-height: 1.3;
 }
 
 .recur-meta {
     display: block;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
     margin-top: 2px;
@@ -1228,7 +1227,7 @@ bdi {
 
 .recur-state {
     flex: none;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
     padding: 3px 9px;
     border-radius: 999px;
@@ -1256,7 +1255,7 @@ bdi {
     background: transparent;
     color: var(--ink-3);
     font: inherit;
-    font-size: 11.5px;
+    font-size: 13px;
     cursor: pointer;
 }
 
@@ -1320,7 +1319,7 @@ bdi {
 
 .rv-row.rv-head .rv-label,
 .rv-row.rv-head .rv-value {
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--ink-3);
 }
@@ -1331,21 +1330,21 @@ bdi {
 
 .rv-label {
     display: block;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
 }
 
 .rv-note {
     display: block;
     margin-top: 3px;
-    font-size: 13.5px;
+    font-size: 14.5px;
     font-weight: 500;
     line-height: 1.55;
     color: var(--ink-2);
 }
 
 .rv-value {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
@@ -1394,7 +1393,7 @@ bdi {
     background: transparent;
     color: rgba(248, 242, 234, 0.56);
     font: inherit;
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
     transition: color 160ms var(--ease), transform 160ms var(--ease);
@@ -1436,7 +1435,7 @@ bdi {
     border-radius: 12px;
     background: var(--card);
     font: inherit;
-    font-size: 14px;
+    font-size: 15px;
     color: var(--ink);
     -webkit-appearance: none;
     appearance: none;
@@ -1449,11 +1448,11 @@ bdi {
 .search-clear {
     flex: none;
     height: 42px;
-    font-size: 12.5px;
+    font-size: 13.5px;
 }
 
 .search-info {
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     margin-bottom: 10px;
     font-variant-numeric: tabular-nums;
@@ -1462,7 +1461,7 @@ bdi {
 /* ---------------- month comparison ---------------- */
 
 .compare-headline {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     line-height: 1.45;
     margin-bottom: 12px;
@@ -1492,7 +1491,7 @@ bdi {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .compare-label {
@@ -1542,7 +1541,7 @@ bdi {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .compare-driver .cd-name {
@@ -1570,7 +1569,7 @@ bdi {
 .budget-edit {
     flex: none;
     height: 34px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 600;
 }
 
@@ -1586,7 +1585,7 @@ bdi {
 
 .bud-flag {
     font-weight: 700;
-    font-size: 11.5px;
+    font-size: 13px;
     padding: 1px 7px;
     border-radius: 999px;
 }
@@ -1621,7 +1620,7 @@ bdi {
 }
 
 .budget-field span {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink-2);
 }
 
@@ -1635,7 +1634,7 @@ bdi {
     border-radius: 12px;
     background: var(--card);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 14.5px;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
 }
@@ -1664,7 +1663,7 @@ bdi {
 }
 
 .foot {
-    font-size: 12.5px;
+    font-size: 13.5px;
     line-height: 1.9;
     color: var(--ink-3);
     padding: 2px 6px 0;
@@ -1727,12 +1726,12 @@ bdi {
 }
 
 .sheet-title {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 600;
 }
 
 .heard {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-3);
     margin-bottom: 12px;
     line-height: 1.6;
@@ -1768,13 +1767,13 @@ bdi {
 }
 
 .sheet-amount .unit {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-3);
 }
 
 .sheet-day {
     margin-top: 12px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--ink-3);
 }
 
@@ -1802,7 +1801,7 @@ bdi {
     border-radius: 999px;
     background: var(--ink);
     color: var(--cream);
-    font-size: 13px;
+    font-size: 14px;
     box-shadow: var(--shadow-2);
     opacity: 0;
     transform: translateY(10px);
@@ -1818,7 +1817,7 @@ bdi {
 
 .noscript {
     padding: 16px;
-    font-size: 14px;
+    font-size: 15px;
     color: var(--red);
 }
 
@@ -1905,7 +1904,7 @@ bdi {
         padding: 9px 16px;
         background: var(--paper);
         border-bottom: 1px solid var(--line);
-        font-size: 11.5px;
+        font-size: 13px;
         color: var(--ink-3);
     }
 
@@ -1963,7 +1962,7 @@ bdi {
 
 .tg-status {
     margin-top: 12px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     line-height: 1.7;
 }
@@ -1992,7 +1991,7 @@ bdi {
     background: var(--paper);
     color: var(--ink-2);
     font: inherit;
-    font-size: 13.5px;
+    font-size: 14.5px;
     cursor: pointer;
     transition: background 150ms var(--ease), border-color 150ms var(--ease);
 }
@@ -2021,7 +2020,7 @@ bdi {
 
 .photo-status {
     margin-top: 10px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-2);
     line-height: 1.7;
     text-align: center;
@@ -2057,7 +2056,7 @@ bdi {
     height: 50px;
     padding: 0 18px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--ink);
 }
@@ -2068,7 +2067,7 @@ bdi {
     justify-content: center;
     height: 50px;
     padding: 0 14px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--ink);
     border-color: rgba(201, 162, 77, 0.55);
@@ -2081,14 +2080,14 @@ bdi {
 
 .backup-hint {
     margin-top: 10px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     line-height: 1.65;
 }
 
 .backup-note {
     margin-top: 12px;
-    font-size: 12.5px;
+    font-size: 13.5px;
     color: var(--ink-3);
     line-height: 1.7;
 }
@@ -2120,7 +2119,7 @@ bdi {
     border-radius: 14px;
     background: #fff;
     font: inherit;
-    font-size: 12.5px;
+    font-size: 13.5px;
     line-height: 1.6;
     color: var(--ink);
     resize: vertical;
@@ -2139,7 +2138,7 @@ bdi {
     border-radius: 999px;
     background: var(--paper-2);
     color: var(--ink-3);
-    font-size: 10.5px;
+    font-size: 12px;
     letter-spacing: 0.02em;
 }
 
@@ -2177,7 +2176,7 @@ bdi {
 
 /* ===== إيموجي التصنيف ===== */
 .cat-emoji {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1;
     flex: none;
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;

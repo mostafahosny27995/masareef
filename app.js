@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v46';
+    var BUILD = 'v47';
 
     /* ---------------- helpers ---------------- */
 
@@ -2977,7 +2977,7 @@
         banner.setAttribute('aria-live', 'polite');
         banner.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:60;background:#241c19;color:#faf7f3;' +
             'border-radius:18px;padding:14px 16px;box-shadow:0 18px 40px -18px rgba(36,28,25,0.75);' +
-            'display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:14px;line-height:1.5;font-family:inherit;';
+            'display:flex;gap:12px;align-items:center;justify-content:space-between;font-size:15px;line-height:1.5;font-family:inherit;';
 
         var label = document.createElement('span');
         label.textContent = text;
@@ -2990,7 +2990,7 @@
             undoBtn.type = 'button';
             undoBtn.textContent = 'تراجع';
             undoBtn.style.cssText = 'background:#e9c877;color:#241c19;border:0;border-radius:999px;padding:8px 14px;' +
-                'font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;';
+                'font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;';
             undoBtn.addEventListener('click', function () {
                 undoItems(undoIds);
                 if (banner.parentNode) banner.parentNode.removeChild(banner);
