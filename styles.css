@@ -74,7 +74,7 @@ bdi {
 .page {
     max-width: 760px;
     margin-inline: auto;
-    padding: max(16px, env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+    padding: max(16px, env(safe-area-inset-top)) 16px calc(var(--tabbar-h, 64px) + 30px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -1287,11 +1287,10 @@ bdi {
     display: flex;
     align-items: stretch;
     gap: 2px;
-    padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-    background: rgba(250, 247, 243, 0.94);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-top: 1px solid var(--line);
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
+    background: linear-gradient(155deg, #2f2320 0%, #241c19 52%, #3b2b24 100%);
+    border-top: 1px solid rgba(201, 162, 77, 0.22);
+    box-shadow: 0 -14px 34px -22px rgba(0, 0, 0, 0.75);
 }
 
 .tab {
@@ -1304,7 +1303,7 @@ bdi {
     padding: 6px 2px 4px;
     border: 0;
     background: transparent;
-    color: var(--ink-3);
+    color: rgba(248, 242, 234, 0.56);
     font: inherit;
     font-size: 11px;
     font-weight: 600;
@@ -1319,7 +1318,7 @@ bdi {
 }
 
 .tab.is-active {
-    color: var(--ink);
+    color: var(--gold);
 }
 
 .tab.is-active svg {

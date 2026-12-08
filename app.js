@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v32';
+    var BUILD = 'v33';
 
     /* ---------------- helpers ---------------- */
 
@@ -1183,9 +1183,20 @@
         window.scrollTo(0, 0);
     }
 
+    function syncTabbarHeight() {
+        var bar = document.querySelector('.tabbar');
+        if (!bar) return;
+        var height = Math.round(bar.getBoundingClientRect().height);
+        document.documentElement.style.setProperty('--tabbar-h', height + 'px');
+    }
+
     function bindTabs() {
         var bar = document.querySelector('.tabbar');
         if (!bar) return;
+        syncTabbarHeight();
+        window.addEventListener('resize', syncTabbarHeight);
+        window.addEventListener('orientationchange', syncTabbarHeight);
+        if (window.ResizeObserver) new ResizeObserver(syncTabbarHeight).observe(bar);
         bar.addEventListener('click', function (event) {
             var btn = event.target.closest ? event.target.closest('[data-tab]') : null;
             if (!btn) return;
