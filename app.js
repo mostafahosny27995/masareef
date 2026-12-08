@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v27';
+    var BUILD = 'v28';
 
     /* ---------------- helpers ---------------- */
 
@@ -1275,6 +1275,59 @@
             : 'انسخ النص من تحت واحفظه في الملاحظات.');
     }
 
+    function csvCell(value) {
+        var text = String(value == null ? '' : value);
+        if (/[",\n\r]/.test(text)) text = '"' + text.replace(/"/g, '""') + '"';
+        return text;
+    }
+
+    function buildCsv() {
+        var rows = [['التاريخ', 'الشهر', 'المصروف', 'المبلغ', 'التصنيف', 'النوع', 'مدفوع']];
+        store.items.slice().sort(function (a, b) {
+            if (a.day === b.day) return (b.ts || 0) - (a.ts || 0);
+            return a.day < b.day ? 1 : -1;
+        }).forEach(function (item) {
+            rows.push([
+                item.day || '',
+                monthLabel(item.month),
+                item.name,
+                round2(Number(item.amount) || 0),
+                catMeta(item.cat).label,
+                item.fixed ? 'فاتورة أو اشتراك' : 'مصروف يومي',
+                item.paid ? 'أيوه' : 'لأ'
+            ]);
+        });
+        return '\ufeff' + rows.map(function (row) {
+            return row.map(csvCell).join(',');
+        }).join('\r\n');
+    }
+
+    function exportCsv() {
+        if (!store.items.length) {
+            toast('مفيش مصاريف تتصدّر لسه.');
+            return;
+        }
+        var name = 'masareef-' + P.todayISO() + '.csv';
+        var blob = new Blob([buildCsv()], { type: 'text/csv;charset=utf-8' });
+        var file = null;
+        try {
+            file = new File([blob], name, { type: 'text/csv' });
+        } catch (error) {
+            file = null;
+        }
+        if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'مصاريف CSV' }).then(function () {
+                toast('ملف CSV جاهز — بيفتح في إكسل.');
+            }).catch(function () {
+                /* المستخدم قفل الشيت: مفيش حاجة تتعمل */
+            });
+            return;
+        }
+        toast(downloadBlob(blob, name)
+            ? 'نزّل ملف CSV — بيفتح في إكسل.'
+            : 'مش قادر أنزّل الملف هنا. جرّب من كروم.');
+    }
+
     function copyBackupText() {
         var area = $('backupText');
         if (!area) return;
@@ -1483,6 +1536,12 @@
                 setTimeout(function () {
                     try { input.value = ''; } catch (error) { /* مش مشكلة */ }
                 }, 500);
+            });
+        }
+        var csvBtn = $('csvExport');
+        if (csvBtn) {
+            csvBtn.addEventListener('click', function () {
+                exportCsv();
             });
         }
         var toggle = $('backupTextToggle');
