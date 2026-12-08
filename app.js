@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v29';
+    var BUILD = 'v30';
 
     /* ---------------- helpers ---------------- */
 
@@ -116,6 +116,7 @@
         month: todayKey,
         filter: 'all',
         query: '',
+        tab: 'home',
         fixed: false,
         cat: 'food',
         confirmId: null,
@@ -1163,6 +1164,33 @@
         var text = 'فاكر: ' + first.name + ' ' + fmt(first.amount) + ' ج.م ' + label;
         if (soon.length > 1) text += '، و' + (soon.length - 1) + ' كمان';
         return text;
+    }
+
+    var TAB_NAMES = ['home', 'table', 'reports', 'settings'];
+
+    function showTab(name) {
+        if (TAB_NAMES.indexOf(name) === -1) name = 'home';
+        view.tab = name;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-pane]'), function (el) {
+            el.classList.toggle('pane-off', el.getAttribute('data-pane') !== name);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.tabbar [data-tab]'), function (btn) {
+            var active = btn.getAttribute('data-tab') === name;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        if (name === 'table') renderTable();
+        window.scrollTo(0, 0);
+    }
+
+    function bindTabs() {
+        var bar = document.querySelector('.tabbar');
+        if (!bar) return;
+        bar.addEventListener('click', function (event) {
+            var btn = event.target.closest ? event.target.closest('[data-tab]') : null;
+            if (!btn) return;
+            showTab(btn.getAttribute('data-tab'));
+        });
     }
 
     function bindSearch() {
@@ -2918,6 +2946,7 @@
         bindBudgets();
         bindRecurring();
         bindSearch();
+        bindTabs();
         bindInstall();
         bindTelegram();
         tgRender();
@@ -2931,6 +2960,7 @@
             var headsUp = recurringHeadsUp();
             if (headsUp) toast(headsUp);
         }
+        showTab('home');
         maybeShowBackupReminder();
         registerServiceWorker();
 
