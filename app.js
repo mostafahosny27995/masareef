@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v37';
+    var BUILD = 'v38';
 
     /* ---------------- helpers ---------------- */
 
@@ -33,6 +33,12 @@
 
     function monthKey(date) {
         return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    }
+
+    function daysInMonth(key) {
+        var parts = String(key || '').split('-').map(Number);
+        if (!parts[0] || !parts[1]) return 31;
+        return new Date(parts[0], parts[1], 0).getDate();
     }
 
     function shiftMonth(key, delta) {
@@ -478,6 +484,8 @@
             var row = document.createElement('div');
             row.className = 'tr';
             row.setAttribute('role', 'row');
+            row.setAttribute('data-id', item.id);
+            row.setAttribute('title', 'اضغط لتعديل المصروف');
 
             var nameCell = makeCell('td-name', 'cell');
             var name = document.createElement('span');
@@ -1071,7 +1079,7 @@
         var mk = monthKey(now);
         if (row.lastAdded === mk) return { state: 'done', label: 'دخل الشهر ده', days: 0 };
         var today = now.getDate();
-        var days = row.day - today;
+        var days = Math.min(row.day, daysInMonth(mk)) - today;
         if (days === 0) return { state: 'soon', label: 'النهاردة', days: 0 };
         if (days === 1) return { state: 'soon', label: 'بكرة', days: 1 };
         if (days > 1 && days <= 3) return { state: 'soon', label: 'بعد ' + days + ' أيام', days: days };
@@ -1089,8 +1097,9 @@
 
         recurring.forEach(function (row) {
             if (row.lastAdded === mk) return;
-            if (today < row.day) return;
-            var day = mk + '-' + String(row.day).padStart(2, '0');
+            var due = Math.min(row.day, daysInMonth(mk));
+            if (today < due) return;
+            var day = mk + '-' + String(due).padStart(2, '0');
             store.items.unshift({
                 id: uid(),
                 month: mk,
@@ -2388,16 +2397,18 @@
 
     var sheetState = null;
 
-    function openSheet(parsed) {
+    function openSheet(parsed, editId) {
         sheetState = {
             amount: parsed.amount,
             name: parsed.title,
             cat: parsed.cat,
             fixed: parsed.fixed,
             day: parsed.day,
-            transcript: parsed.transcript
+            transcript: parsed.transcript,
+            editId: editId || null
         };
-        $('sheetHeard').textContent = '«' + parsed.transcript + '»';
+        $('sheetHeard').textContent = editId ? 'بتعدّل: «' + parsed.title + '»' : '«' + parsed.transcript + '»';
+        $('sheetSave').textContent = editId ? 'احفظ التعديل' : 'احفظ المصروف';
         $('sheetAmount').value = String(parsed.amount);
         $('sheetName').value = parsed.title;
         $('sheetDay').textContent = 'التاريخ: ' + dayLabel(parsed.day) + (parsed.fixed ? ' · هيتحسب ضمن الفواتير والاشتراكات' : '');
@@ -2407,6 +2418,19 @@
         setTimeout(function () {
             $('sheetAmount').focus();
         }, 60);
+    }
+
+    function openEdit(id) {
+        var item = store.items.filter(function (row) { return row.id === id; })[0];
+        if (!item) return;
+        openSheet({
+            amount: Number(item.amount) || 0,
+            title: item.name,
+            cat: item.cat || 'other',
+            fixed: !!item.fixed,
+            day: item.day,
+            transcript: item.name
+        }, id);
     }
 
     function renderSheetChips() {
@@ -2432,6 +2456,7 @@
         $('sheet').hidden = true;
         sheetState = null;
         document.body.style.overflow = '';
+        $('sheetSave').textContent = 'احفظ المصروف';
     }
 
     function saveSheet() {
@@ -2448,6 +2473,21 @@
             $('sheetName').focus();
             return;
         }
+        if (sheetState.editId) {
+            var target = store.items.filter(function (row) { return row.id === sheetState.editId; })[0];
+            if (target) {
+                target.name = name;
+                target.amount = round2(amount);
+                target.cat = sheetState.cat;
+                target.fixed = sheetState.fixed;
+                save();
+                renderAll();
+                toast('اتعدّل');
+            }
+            closeSheet();
+            return;
+        }
+
         addItem({
             name: name,
             amount: amount,
@@ -2551,10 +2591,14 @@
 
         $('tableWrap').addEventListener('click', function (event) {
             var button = event.target.closest('[data-act]');
-            if (!button) return;
-            var id = button.getAttribute('data-id');
-            if (button.getAttribute('data-act') === 'paid') togglePaid(id);
-            else removeItem(id);
+            if (button) {
+                var id = button.getAttribute('data-id');
+                if (button.getAttribute('data-act') === 'paid') togglePaid(id);
+                else removeItem(id);
+                return;
+            }
+            var row = event.target.closest('.tr[data-id]');
+            if (row) openEdit(row.getAttribute('data-id'));
         });
 
         $('unpaidList').addEventListener('click', function (event) {

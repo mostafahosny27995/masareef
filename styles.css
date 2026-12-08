@@ -2073,3 +2073,12 @@ bdi {
     flex: none;
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
+
+/* صف الجدول نفسه بيفتح للتعديل */
+.table .tr[data-id] {
+    cursor: pointer;
+}
+
+.table .tr[data-id]:active {
+    background: rgba(36, 28, 25, 0.035);
+}
