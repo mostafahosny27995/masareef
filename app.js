@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v26';
+    var BUILD = 'v27';
 
     /* ---------------- helpers ---------------- */
 
@@ -115,6 +115,7 @@
     var view = {
         month: todayKey,
         filter: 'all',
+        query: '',
         fixed: false,
         cat: 'food',
         confirmId: null,
@@ -204,14 +205,48 @@
         });
     }
 
-    function visibleItems() {
-        var items = monthItems();
-        if (view.filter === 'fixed') items = items.filter(function (i) { return i.fixed; });
-        if (view.filter === 'daily') items = items.filter(function (i) { return !i.fixed; });
-        return items.slice().sort(function (a, b) {
+    function normalizeAr(text) {
+        return String(text || '')
+            .toLowerCase()
+            .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+            .replace(/\u0629/g, '\u0647')
+            .replace(/\u0649/g, '\u064a')
+            .replace(/[\u064b-\u0652\u0640]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function sortByDay(list) {
+        return list.slice().sort(function (a, b) {
             if (a.day === b.day) return (b.ts || 0) - (a.ts || 0);
             return a.day < b.day ? 1 : -1;
         });
+    }
+
+    /* البحث بيلف على كل الشهور: بالاسم أو المبلغ أو الشهر أو التصنيف */
+    function searchItems(query) {
+        var needle = normalizeAr(query);
+        return store.items.filter(function (item) {
+            if (view.filter === 'fixed' && !item.fixed) return false;
+            if (view.filter === 'daily' && item.fixed) return false;
+            var hay = normalizeAr([
+                item.name,
+                fmt(item.amount),
+                String(item.amount),
+                monthLabel(item.month),
+                dayLabel(item.day),
+                catMeta(item.cat).label
+            ].join(' '));
+            return hay.indexOf(needle) !== -1;
+        });
+    }
+
+    function visibleItems() {
+        if (view.query) return sortByDay(searchItems(view.query));
+        var items = monthItems();
+        if (view.filter === 'fixed') items = items.filter(function (i) { return i.fixed; });
+        if (view.filter === 'daily') items = items.filter(function (i) { return !i.fixed; });
+        return sortByDay(items);
     }
 
     function totals() {
@@ -361,12 +396,30 @@
         var wrap = $('tableWrap');
         var items = visibleItems();
         var empty = $('tableEmpty');
+        var info = $('searchInfo');
+        var clearBtn = $('searchClear');
         wrap.textContent = '';
+
+        if (clearBtn) clearBtn.hidden = !view.query;
+        if (info) {
+            if (view.query) {
+                info.hidden = false;
+                var count = items.length;
+                var countText = count === 1 ? 'نتيجة واحدة' : (count === 2 ? 'نتيجتين' : (count <= 10 ? count + ' نتايج' : count + ' نتيجة'));
+                info.textContent = count
+                    ? countText + ' في كل الشهور لـ «' + view.query + '»'
+                    : 'مفيش نتايج لـ «' + view.query + '»';
+            } else {
+                info.hidden = true;
+                info.textContent = '';
+            }
+        }
 
         if (!items.length) {
             empty.hidden = false;
             var total = monthItems().length;
-            if (total === 0) empty.textContent = 'لسه مفيش حاجة الشهر ده. اضغط المايك وقول مصروفك، أو اكتبه من الفورم.';
+            if (view.query) empty.textContent = 'مفيش نتايج لـ «' + view.query + '». جرّب اسم تاني أو مبلغ تاني.';
+            else if (total === 0) empty.textContent = 'لسه مفيش حاجة الشهر ده. اضغط المايك وقول مصروفك، أو اكتبه من الفورم.';
             else if (view.filter === 'fixed') empty.textContent = 'مفيش فواتير أو اشتراكات الشهر ده.';
             else empty.textContent = 'مفيش مصاريف يومية الشهر ده.';
             return;
@@ -989,6 +1042,35 @@
         var text = 'فاكر: ' + first.name + ' ' + fmt(first.amount) + ' ج.م ' + label;
         if (soon.length > 1) text += '، و' + (soon.length - 1) + ' كمان';
         return text;
+    }
+
+    function bindSearch() {
+        var input = $('searchInput');
+        var clearBtn = $('searchClear');
+        if (!input) return;
+
+        var timer = null;
+        input.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                view.query = input.value.trim();
+                renderTable();
+            }, 120);
+        });
+
+        input.addEventListener('search', function () {
+            view.query = input.value.trim();
+            renderTable();
+        });
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                input.value = '';
+                view.query = '';
+                renderTable();
+                input.focus();
+            });
+        }
     }
 
     function renderChips() {
@@ -2654,6 +2736,7 @@
         bindBackupReminder();
         bindBudgets();
         bindRecurring();
+        bindSearch();
         bindInstall();
         bindTelegram();
         tgRender();

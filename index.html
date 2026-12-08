@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/plex-600-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=26">
-<link rel="stylesheet" href="./styles.css?v=26">
+<link rel="stylesheet" href="./fonts.css?v=27">
+<link rel="stylesheet" href="./styles.css?v=27">
 </head>
 <body>
 <div class="page">
@@ -191,6 +191,11 @@
                         <button class="chip" type="button" data-filter="daily">يومي</button>
                     </div>
                 </div>
+                <div class="search-row">
+                    <input id="searchInput" class="text-input search-input" type="search" placeholder="دوّر باسم أو مبلغ أو شهر" autocomplete="off">
+                    <button id="searchClear" class="ghost-btn search-clear" type="button" hidden>امسح</button>
+                </div>
+                <p id="searchInfo" class="search-info" hidden></p>
                 <div id="tableWrap" class="table-wrap"></div>
                 <p id="tableEmpty" class="empty" hidden></p>
             </section>
@@ -396,7 +401,7 @@
 
 <noscript><p class="noscript">التطبيق محتاج JavaScript شغال في المتصفح عشان يشتغل.</p></noscript>
 
-<script src="./parser.js?v=26"></script>
-<script src="./app.js?v=26"></script>
+<script src="./parser.js?v=27"></script>
+<script src="./app.js?v=27"></script>
 </body>
 </html>
