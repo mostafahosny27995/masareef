@@ -58,10 +58,15 @@ self.addEventListener('fetch', function (event) {
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request).then(function (response) {
-                var copy = response.clone();
-                caches.open(VERSION).then(function (cache) {
-                    cache.put('./index.html', copy);
-                });
+                /* بنحفظ في كاش الصفحة الرئيسية لو الصفحة HTML بس،
+                   عشان أي تحميل (زي ملف الـ APK) ما يلوّثش نسخة الأوفلاين. */
+                var type = (response.headers.get('content-type') || '').toLowerCase();
+                if (response.ok && type.indexOf('text/html') !== -1) {
+                    var copy = response.clone();
+                    caches.open(VERSION).then(function (cache) {
+                        cache.put('./index.html', copy);
+                    });
+                }
                 return response;
             }).catch(function () {
                 return caches.match('./index.html').then(function (cached) {
