@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v42';
+    var BUILD = 'v43';
 
     /* ---------------- helpers ---------------- */
 
@@ -526,6 +526,14 @@
                 paidBtn.textContent = item.paid ? 'اتدفعت' : 'علّم كمدفوع';
                 actions.appendChild(paidBtn);
             }
+            var editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'mini-btn';
+            editBtn.setAttribute('data-act', 'edit');
+            editBtn.setAttribute('data-id', item.id);
+            editBtn.textContent = 'تعديل';
+            actions.appendChild(editBtn);
+
             var delBtn = document.createElement('button');
             delBtn.type = 'button';
             delBtn.className = 'mini-btn' + (view.confirmId === item.id ? ' is-danger' : '');
@@ -2838,7 +2846,9 @@
             var button = event.target.closest('[data-act]');
             if (button) {
                 var id = button.getAttribute('data-id');
-                if (button.getAttribute('data-act') === 'paid') togglePaid(id);
+                var act = button.getAttribute('data-act');
+                if (act === 'paid') togglePaid(id);
+                else if (act === 'edit') openEdit(id);
                 else removeItem(id);
                 return;
             }
