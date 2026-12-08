@@ -2539,7 +2539,8 @@
             var saved = localStorage.getItem('masareef-lang');
             if (saved === 'en' || saved === 'ar') return saved;
         } catch (e) { }
-        return 'ar';
+        /* من غير اختيار محفوظ: سيب السيرفر يكتشف اللغة، بيجيب العربي والإنجليزي صح */
+        return 'auto';
     }
 
     var STT_ENDPOINT = 'https://masareef-stt.masareef-hosny.workers.dev/';
