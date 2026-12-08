@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v45';
+    var BUILD = 'v46';
 
     /* ---------------- helpers ---------------- */
 
@@ -2054,12 +2054,6 @@
                 setTimeout(function () {
                     try { input.value = ''; } catch (error) { /* مش مشكلة */ }
                 }, 500);
-            });
-        }
-        var csvBtn = $('csvExport');
-        if (csvBtn) {
-            csvBtn.addEventListener('click', function () {
-                exportCsv();
             });
         }
         var xlsxBtn = $('xlsxExport');

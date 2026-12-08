@@ -2036,6 +2036,14 @@ bdi {
     margin-top: 14px;
 }
 
+.backup-actions-main {
+    grid-template-columns: 1fr 1fr;
+}
+
+.backup-actions-main .primary-btn {
+    grid-column: 1 / -1;
+}
+
 .backup-actions .primary-btn {
     width: 100%;
     padding: 0 16px;
@@ -2049,7 +2057,33 @@ bdi {
     height: 50px;
     padding: 0 18px;
     cursor: pointer;
-    font-size: 13.5px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.backup-xlsx {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 50px;
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    border-color: rgba(201, 162, 77, 0.55);
+    background: var(--gold-soft);
+}
+
+.backup-xlsx:hover {
+    background: rgba(233, 200, 119, 0.28);
+}
+
+.backup-hint {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    line-height: 1.65;
 }
 
 .backup-note {
@@ -2060,7 +2094,8 @@ bdi {
 }
 
 @media (max-width: 340px) {
-    .backup-actions {
+    .backup-actions,
+    .backup-actions-main {
         grid-template-columns: 1fr;
     }
 }
