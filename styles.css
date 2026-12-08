@@ -97,14 +97,17 @@ bdi {
 /* ---------------- top bar ---------------- */
 
 .topbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    column-gap: 12px;
+    row-gap: 6px;
     padding: 4px 2px 2px;
 }
 
 .brand {
+    grid-column: 1;
+    grid-row: 1;
     display: flex;
     align-items: center;
     gap: 11px;
@@ -142,6 +145,10 @@ bdi {
 }
 
 .brand-tag {
+    /* سطر الترجمة بياخد العرض كله تحت الهيدر عشان يفضل سطر واحد على الموبايل */
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-inline-start: 51px;
     font-size: 13px;
     color: var(--ink-3);
     line-height: 1.45;
@@ -155,6 +162,8 @@ bdi {
 }
 
 .topbar-actions {
+    grid-column: 2;
+    grid-row: 1;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -1986,18 +1995,25 @@ bdi {
     width: 100%;
     height: 46px;
     margin-top: 12px;
-    border: 1px dashed var(--line);
+    /* زرار صورة الفاتورة بلون ذهبي مميز عشان يبان إنه بيتلمس، وأهدى من دايرة المايك */
+    border: 1px solid rgba(201, 162, 77, 0.6);
     border-radius: 14px;
-    background: var(--paper);
-    color: var(--ink-2);
+    background: linear-gradient(180deg, rgba(233, 200, 119, 0.26), rgba(233, 200, 119, 0.12));
+    color: var(--ink);
     font: inherit;
     font-size: 14.5px;
+    font-weight: 600;
     cursor: pointer;
     transition: background 150ms var(--ease), border-color 150ms var(--ease);
 }
 
+.photo-btn svg {
+    color: var(--gold-deep);
+}
+
 .photo-btn:hover {
-    background: var(--paper-2);
+    background: linear-gradient(180deg, rgba(233, 200, 119, 0.36), rgba(233, 200, 119, 0.18));
+    border-color: var(--gold-deep);
 }
 
 .photo-btn:active {

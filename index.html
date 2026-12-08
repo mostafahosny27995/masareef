@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/cairo-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/cairo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=48">
-<link rel="stylesheet" href="./styles.css?v=48">
+<link rel="stylesheet" href="./fonts.css?v=49">
+<link rel="stylesheet" href="./styles.css?v=49">
 </head>
 <body>
 <div class="page">
@@ -27,7 +27,6 @@
             <img class="brand-mark" src="./icons/favicon-64.png" width="40" height="40" alt="">
             <div class="brand-copy">
                 <p class="brand-name">مصاريف</p>
-                <p class="brand-tag">كل جنيه بيطلع منك في مكان واحد</p>
             </div>
         </div>
         <div class="topbar-actions">
@@ -37,6 +36,7 @@
             </button>
             <button id="installBtn" class="ghost-btn install-btn" type="button" hidden>ثبّت التطبيق</button>
         </div>
+        <p class="brand-tag">كل جنيه بيطلع منك في مكان واحد</p>
     </header>
 
     <div class="layout">
@@ -336,14 +336,14 @@
 
                 <div class="backup-actions backup-actions-main">
                     <button id="backupExport" class="primary-btn" type="button">نزّل نسخة من بياناتي</button>
-                    <button id="xlsxExport" class="ghost-btn backup-xlsx" type="button">نزّل Excel (.xlsx)</button>
+                    <button id="xlsxExport" class="ghost-btn backup-xlsx" type="button">نزّل إكسل (.xlsx)</button>
                     <label id="backupImport" class="ghost-btn backup-import">
                         <span>استرجع من ملف</span>
                         <input id="backupInput" class="photo-input" type="file" accept="application/json,.json">
                     </label>
                 </div>
 
-                <p class="backup-hint">ملف Excel (.xlsx) بيفتح في إكسل أو Google Sheets، وفيه كل مصاريفك بالتواريخ والأرقام.</p>
+                <p class="backup-hint">ملف إكسل (.xlsx) بيفتح في إكسل أو Google Sheets، وفيه كل مصاريفك بالتواريخ والأرقام.</p>
 
                 <button id="backupTextToggle" class="text-btn backup-toggle" type="button">التحميل مش شغال؟ انسخ النص</button>
 
@@ -435,7 +435,7 @@
 
 <noscript><p class="noscript">التطبيق محتاج JavaScript شغال في المتصفح عشان يشتغل.</p></noscript>
 
-<script src="./parser.js?v=48"></script>
-<script src="./app.js?v=48"></script>
+<script src="./parser.js?v=49"></script>
+<script src="./app.js?v=49"></script>
 </body>
 </html>

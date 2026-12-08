@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v48';
+    var BUILD = 'v49';
 
     /* ---------------- helpers ---------------- */
 
@@ -1834,15 +1834,15 @@
             file = null;
         }
         if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-            navigator.share({ files: [file], title: 'مصاريف Excel' }).then(function () {
-                toast('ملف Excel جاهز.');
+            navigator.share({ files: [file], title: 'مصاريف إكسل' }).then(function () {
+                toast('ملف إكسل جاهز.');
             }).catch(function () {
                 /* المستخدم قفل الشيت */
             });
             return;
         }
         toast(downloadBlob(blob, name)
-            ? 'نزّل ملف Excel.'
+            ? 'نزّل ملف إكسل.'
             : 'مش قادر أنزّل الملف هنا. جرّب من كروم.');
     }
 
