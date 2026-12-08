@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v71';
+    var BUILD = 'v72';
 
     /* ---------------- helpers ---------------- */
 
@@ -4352,9 +4352,15 @@
     var installPrompt = null;
 
     function bindInstall() {
+        /* التطبيق متثبت أصلاً: مفيش أي دعوة للتثبيت في الهيدر */
+        if (isStandaloneApp()) {
+            $('installBtn').hidden = true;
+            return;
+        }
         window.addEventListener('beforeinstallprompt', function (event) {
             event.preventDefault();
             installPrompt = event;
+            if (isStandaloneApp()) { $('installBtn').hidden = true; return; }
             $('installBtn').hidden = false;
         });
         $('installBtn').addEventListener('click', function () {
@@ -4369,11 +4375,14 @@
         });
 
         /* سفاري على آيفون مش بيطلع تنبيه تثبيت، فبنقول الطريقة */
-        var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        var standalone = window.navigator.standalone === true;
-        if (isIOS && !standalone) {
+        if (isIOSDevice()) {
             $('installBtn').hidden = false;
             $('installBtn').addEventListener('click', function () {
+                var guide = $('installGuide');
+                if (guide && !guide.hidden) {
+                    guide.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
                 toast('من زر المشاركة تحت: «إضافة إلى الشاشة الرئيسية»');
             });
         }
