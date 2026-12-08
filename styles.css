@@ -1230,6 +1230,112 @@ bdi {
     }
 }
 
+/* ---------------- month comparison ---------------- */
+
+.compare-headline {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.45;
+    margin-bottom: 12px;
+}
+
+.compare-headline b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.compare-headline .is-up {
+    color: var(--red);
+}
+
+.compare-headline .is-down {
+    color: var(--green);
+}
+
+.compare-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.compare-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+}
+
+.compare-label {
+    flex: none;
+    width: 96px;
+    color: var(--ink-2);
+}
+
+.compare-track {
+    flex: 1 1 auto;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--line-soft);
+    overflow: hidden;
+}
+
+.compare-fill {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--ink-3);
+    transition: width 400ms var(--ease);
+}
+
+.compare-row.is-current .compare-fill {
+    background: var(--ink);
+}
+
+.compare-amount {
+    flex: none;
+    min-width: 76px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-2);
+}
+
+.compare-drivers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px solid var(--line-soft);
+    padding-top: 12px;
+}
+
+.compare-driver {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+}
+
+.compare-driver .cd-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink-2);
+}
+
+.compare-driver .cd-delta {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.compare-driver .cd-delta.is-up {
+    color: var(--red);
+}
+
+.compare-driver .cd-delta.is-down {
+    color: var(--green);
+}
+
 /* ---------------- budgets ---------------- */
 
 .budget-edit {

@@ -16,8 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="./fonts/plex-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./fonts/plex-600-arabic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./fonts.css?v=25">
-<link rel="stylesheet" href="./styles.css?v=25">
+<link rel="stylesheet" href="./fonts.css?v=26">
+<link rel="stylesheet" href="./styles.css?v=26">
 </head>
 <body>
 <div class="page">
@@ -206,6 +206,19 @@
                 <p id="breakdownEmpty" class="empty" hidden>أول ما تضيف مصروف، هتشوف هنا تقسيم فلوسك على التصنيفات.</p>
             </section>
 
+            <section class="card compare-card" aria-label="مقارنة بالشهر اللي فات">
+                <div class="card-head">
+                    <div>
+                        <p class="card-eyebrow">الشهر ده مقابل اللي فات</p>
+                        <h2 class="card-title">بتصرف أكتر ولا أقل؟</h2>
+                    </div>
+                </div>
+                <p id="moHeadline" class="compare-headline"></p>
+                <div id="moBars" class="compare-bars"></div>
+                <ul id="moDrivers" class="compare-drivers"></ul>
+                <p id="moEmpty" class="empty" hidden>لسه مفيش شهرين نقارن بينهم.</p>
+            </section>
+
             <section class="card budget-card" aria-label="ميزانية كل تصنيف">
                 <div class="card-head">
                     <div>
@@ -383,7 +396,7 @@
 
 <noscript><p class="noscript">التطبيق محتاج JavaScript شغال في المتصفح عشان يشتغل.</p></noscript>
 
-<script src="./parser.js?v=25"></script>
-<script src="./app.js?v=25"></script>
+<script src="./parser.js?v=26"></script>
+<script src="./app.js?v=26"></script>
 </body>
 </html>

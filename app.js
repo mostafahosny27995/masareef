@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v25';
+    var BUILD = 'v26';
 
     /* ---------------- helpers ---------------- */
 
@@ -670,6 +670,139 @@
         }
     }
 
+    /* ---------------- مقارنة بالشهر اللي فات ---------------- */
+
+    function monthTotalOf(mk) {
+        var sum = 0;
+        store.items.forEach(function (item) {
+            if (item.month === mk) sum += Number(item.amount) || 0;
+        });
+        return round2(sum);
+    }
+
+    function monthCatTotals(mk) {
+        var map = {};
+        store.items.forEach(function (item) {
+            if (item.month !== mk) return;
+            var key = item.cat || 'other';
+            map[key] = (map[key] || 0) + (Number(item.amount) || 0);
+        });
+        return map;
+    }
+
+    function renderCompare() {
+        var headline = $('moHeadline');
+        var bars = $('moBars');
+        var drivers = $('moDrivers');
+        var empty = $('moEmpty');
+        if (!headline || !bars || !drivers) return;
+
+        var cur = monthTotalOf(view.month);
+        var prevKey = shiftMonth(view.month, -1);
+        var prev = monthTotalOf(prevKey);
+
+        headline.textContent = '';
+        bars.textContent = '';
+        drivers.textContent = '';
+
+        if (cur <= 0 && prev <= 0) {
+            if (empty) empty.hidden = false;
+            return;
+        }
+        if (empty) empty.hidden = true;
+
+        if (prev <= 0) {
+            headline.appendChild(document.createTextNode('الشهر اللي فات مفيهوش مصاريف مسجلة، فمفيش مقارنة. الشهر ده '));
+            var only = document.createElement('b');
+            only.textContent = fmt(cur) + ' ج.م';
+            headline.appendChild(only);
+        } else if (cur === prev) {
+            headline.appendChild(document.createTextNode('صرفت نفس اللي صرفته الشهر اللي فات: '));
+            var same = document.createElement('b');
+            same.textContent = fmt(cur) + ' ج.م';
+            headline.appendChild(same);
+        } else {
+            var pct = Math.round((Math.abs(cur - prev) / prev) * 100);
+            headline.appendChild(document.createTextNode('صرفت '));
+            var pctEl = document.createElement('b');
+            pctEl.className = cur > prev ? 'is-up' : 'is-down';
+            pctEl.textContent = pct + '%';
+            headline.appendChild(pctEl);
+            headline.appendChild(document.createTextNode(cur > prev ? ' أكتر من الشهر اللي فات' : ' أقل من الشهر اللي فات'));
+        }
+
+        var max = Math.max(cur, prev, 1);
+        [
+            { label: 'الشهر ده', value: cur, current: true },
+            { label: 'اللي فات', value: prev, current: false }
+        ].forEach(function (row) {
+            var wrap = document.createElement('div');
+            wrap.className = 'compare-row' + (row.current ? ' is-current' : '');
+
+            var label = document.createElement('span');
+            label.className = 'compare-label';
+            label.textContent = row.label;
+
+            var track = document.createElement('div');
+            track.className = 'compare-track';
+            var fill = document.createElement('span');
+            fill.className = 'compare-fill';
+            fill.style.width = Math.max(2, (row.value / max) * 100) + '%';
+            track.appendChild(fill);
+
+            var amount = document.createElement('span');
+            amount.className = 'compare-amount';
+            amount.textContent = fmt(row.value) + ' ج.م';
+
+            wrap.appendChild(label);
+            wrap.appendChild(track);
+            wrap.appendChild(amount);
+            bars.appendChild(wrap);
+        });
+
+        var curCats = monthCatTotals(view.month);
+        var prevCats = monthCatTotals(prevKey);
+        var keys = Object.keys(curCats);
+        Object.keys(prevCats).forEach(function (key) {
+            if (keys.indexOf(key) === -1) keys.push(key);
+        });
+
+        var deltas = keys.map(function (key) {
+            return {
+                key: key,
+                delta: round2((curCats[key] || 0) - (prevCats[key] || 0))
+            };
+        }).filter(function (row) {
+            return Math.abs(row.delta) >= 1;
+        }).sort(function (x, y) {
+            return Math.abs(y.delta) - Math.abs(x.delta);
+        }).slice(0, 3);
+
+        if (!deltas.length) return;
+
+        deltas.forEach(function (row) {
+            var meta = catMeta(row.key);
+            var item = document.createElement('li');
+            item.className = 'compare-driver';
+
+            var name = document.createElement('span');
+            name.className = 'cd-name';
+            var dot = document.createElement('span');
+            dot.className = 'dot';
+            dot.style.background = meta.color;
+            name.appendChild(dot);
+            name.appendChild(document.createTextNode(meta.label));
+
+            var delta = document.createElement('span');
+            delta.className = 'cd-delta ' + (row.delta > 0 ? 'is-up' : 'is-down');
+            delta.textContent = (row.delta > 0 ? '+' : '−') + fmt(Math.abs(row.delta)) + ' ج.م';
+
+            item.appendChild(name);
+            item.appendChild(delta);
+            drivers.appendChild(item);
+        });
+    }
+
     /* ---------------- الالتزامات الشهرية ---------------- */
 
     function recurStatus(row) {
@@ -887,6 +1020,7 @@
         renderBreakdown();
         renderBudgets();
         renderRecurring();
+        renderCompare();
         renderChips();
     }
 
