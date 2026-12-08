@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v60';
+    var BUILD = 'v61';
 
     /* ---------------- helpers ---------------- */
 
@@ -2534,6 +2534,8 @@
     /* ---------------- التعرف على الصوت على السيرفر ---------------- */
     /* سيب اللينك فاضي لحد ما الـ Worker ينتشر. وهو فاضي، الموقع بيستخدم محرك المتصفح بس. */
     var STT_ENDPOINT = '';
+    /* مفتاح مشترك مع الـ Worker، لازم يتغير في الملفين مع بعض */
+    var STT_TOKEN_KEY = 'masareef-stt-2026-12';
     var STT_TIMEOUT_MS = 20000;
     var STT_MAX_BYTES = 6 * 1024 * 1024;
     var STT_LIMIT_MS = 20000;
@@ -2544,11 +2546,56 @@
     var recStream = null;
     var recTimer = null;
     var recArmed = false;        /* بنستنى إذن المايك قبل ما نسجل */
+    var sttBlockedUntil = 0;     /* خدمة الصوت مش متاحة لحد الوقت ده */
 
     function sttAvailable() {
         return !!STT_ENDPOINT &&
             !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
             typeof window.MediaRecorder === 'function';
+    }
+
+    /* خدمة الصوت وقفت (حد يومي أو مزنوقة): بنقول له يكتب بنفسه بدل زرار ميت */
+    function sttIsBlocked() {
+        return Date.now() < sttBlockedUntil;
+    }
+
+    function blockStt(ms) {
+        sttBlockedUntil = Date.now() + ms;
+    }
+
+    function msToUtcMidnight() {
+        var now = new Date();
+        var next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0);
+        return Math.max(next - now.getTime(), 60000);
+    }
+
+    function sttUnavailable(code, text) {
+        setListening(false);
+        setMicNote('');
+        voiceError(text || 'خدمة الصوت وقفت مؤقتًا. اكتب المصروف بنفسك تحت، وهترجع تشتغل لوحدها بعد منتصف الليل بتوقيت جرينتش.', { code: code, transcript: '' });
+    }
+
+    function sttCryptoReady() {
+        return !!(window.crypto && window.crypto.subtle && window.TextEncoder);
+    }
+
+    /* توكن موقّع بالوقت و nonce: الـ Worker بيرفض أي طلب من غيره أو مكرر */
+    function sttToken() {
+        if (!sttCryptoReady()) return Promise.resolve('');
+        var time = String(Date.now());
+        var bytes = new Uint8Array(8);
+        window.crypto.getRandomValues(bytes);
+        var nonce = Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        var encoder = new window.TextEncoder();
+        return window.crypto.subtle.importKey('raw', encoder.encode(STT_TOKEN_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+            .then(function (key) {
+                return window.crypto.subtle.sign('HMAC', key, encoder.encode(time + '.' + nonce));
+            })
+            .then(function (signature) {
+                var hex = Array.prototype.map.call(new Uint8Array(signature), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+                return time + '.' + nonce + '.' + hex;
+            })
+            .catch(function () { return ''; });
     }
 
     /* كروم على أندرويد محرك التعرف اللي جواه معطوب على مستوى النظام، فبنبدأ بالسيرفر هناك */
@@ -2701,11 +2748,15 @@
             }
         }, STT_TIMEOUT_MS);
 
-        fetch(STT_ENDPOINT, {
-            method: 'POST',
-            headers: { 'content-type': blob.type || 'application/octet-stream' },
-            body: blob,
-            signal: controller ? controller.signal : undefined
+        sttToken().then(function (token) {
+            var headers = { 'content-type': blob.type || 'application/octet-stream' };
+            if (token) headers['x-masareef-token'] = token;
+            return fetch(STT_ENDPOINT, {
+                method: 'POST',
+                headers: headers,
+                body: blob,
+                signal: controller ? controller.signal : undefined
+            });
         }).then(function (response) {
             return response.json().then(function (data) {
                 return { status: response.status, ok: response.ok, data: data || {} };
@@ -2719,9 +2770,26 @@
             setMicNote('');
             if (!result.ok) {
                 sttPreferred = false;
-                voiceError('السيرفر مش قادر يحوّل الصوت دلوقتي. جرّب تاني بعد لحظة، أو اكتب المصروف بنفسك تحت.', { code: 'stt-' + result.status });
+                var errCode = (result.data && result.data.error) || '';
+                if (errCode === 'quota' || errCode === 'budget' || errCode === 'rate-limited') {
+                    /* الحد اليومي خلص أو الـ IP وصل حده: بنقفل الخدمة لحد منتصف الليل UTC */
+                    blockStt(msToUtcMidnight());
+                    sttUnavailable('stt-' + errCode);
+                    return;
+                }
+                if (errCode === 'capacity') {
+                    blockStt(2 * 60 * 1000);
+                    sttUnavailable('stt-capacity', 'خدمة الصوت مشغولة دلوقتي. اكتب المصروف بنفسك تحت، وجرب الصوت تاني بعد شوية.');
+                    return;
+                }
+                if (result.status === 401 || result.status === 403) {
+                    sttUnavailable('stt-' + result.status, 'خدمة الصوت رفضت الطلب. اكتب المصروف بنفسك تحت.');
+                    return;
+                }
+                voiceError('السيرفر مش قادر يحوّل الصوت دلوقتي. جرّب تاني بعد لحظة، أو اكتب المصروف بنفسك تحت.', { code: 'stt-' + result.status, transcript: '' });
                 return;
             }
+            sttBlockedUntil = 0;
             var text = normalizeTranscript(result.data.text || '');
             if (!text) {
                 voiceError('السيرفر مسمعش كلام في التسجيل. قرّب من المايك وجرب تاني.', { code: 'stt-empty' });
@@ -2746,7 +2814,7 @@
         box.textContent = '';
         box.hidden = false;
         box.appendChild(document.createTextNode(message + ' '));
-        if (options.transcript) {
+        if (options.transcript !== undefined) {
             var link = document.createElement('button');
             link.type = 'button';
             link.className = 'link-btn';
@@ -3053,8 +3121,13 @@
         }
         if (uploading) return;
 
+        if (sttIsBlocked() && (sttDefaultForThisDevice() || platformInfo.webview)) {
+            sttUnavailable('stt-blocked');
+            return;
+        }
+
         /* محرك المتصفح هو الطريق السريع، والسيرفر بيشتغل لما المحرك مش نافع */
-        if (sttAvailable() && (sttPreferred || !SpeechRecognition || sttDefaultForThisDevice())) {
+        if (sttAvailable() && !sttIsBlocked() && (sttPreferred || !SpeechRecognition || sttDefaultForThisDevice())) {
             startRecorder();
             return;
         }
@@ -3276,6 +3349,8 @@
             if (!text) {
                 if (micIssue) {
                     voiceError(micIssue.text, { code: micIssue.code, app: micIssue.app });
+                } else if (sttAvailable() && sttIsBlocked()) {
+                    sttUnavailable('stt-blocked');
                 } else if (sttAvailable()) {
                     /* المحرك رجع من غير كلام: بنحول المرة الجاية للسيرفر بدل ما نلف في نفس الدايرة */
                     sttPreferred = true;

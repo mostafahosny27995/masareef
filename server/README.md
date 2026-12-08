@@ -21,12 +21,27 @@
 - الـ Worker مش بيسجل الصوت ولا النص في اللوجز. بيرجع حجم المقطع بس.
 - مفيش أي مفتاح API في الكود: الربط `AI` هو اللي بيصادق، فمفيش سر ممكن يتسرب من الصفحة.
 
-## الحدود
+## الحدود والحماية
 
 - 6 ميجا لكل مقطع (التطبيق نفسه بيقف عند 20 ثانية).
 - 20 تسجيل كل 10 دقايق لكل IP. العداد في ذاكرة الـ Worker، يعني تقريبي مش دقيق، بس بيمنع الإساءة.
+- حد يومي كلي 400 تسجيل (يتظبط من `DAILY_LIMIT` في الكود أو من متغير `DAILY_LIMIT` في الإعدادات).
+- كل طلب لازم معاه توكن موقّع: `<الوقت>.<nonce>.<hmac>`، بيتعمل في الصفحة بمفتاح مشترك،
+  وصلاحيته دقيقتين، ومش بيتقبل مرتين. من غيره الرد `401`.
+  المفتاح في `TOKEN_KEY` هنا وفي `STT_TOKEN_KEY` في `app.js`: لازم يتغيروا مع بعض.
+  ده مش مصادقة حقيقية (المفتاح ظاهر في صفحة عامة)، لكنه بيخلي اللينك مش نافع لأي سكربت عشوائي
+  أو سكانر، وبيقفل إعادة الإرسال.
+- لو عايز حماية أقوى من كده: اعمل Turnstile widget (مجاني) وحط السر في متغير
+  `TURNSTILE_SECRET` في إعدادات الـ Worker. وقتها أي طلب من غير توكن Turnstile بيترفض،
+  ولازم الصفحة كمان تضيف الـ widget وتاخد التوكن. الكود مستعد للخطوة دي.
 - الأصول المسموحة للـ CORS: `https://mostafahosny27995.github.io` و`https://masareefapp.netlify.app`.
   لو الموقع اتفتح من أصل تاني، لازم يتضاف في `ALLOWED_ORIGINS` الأول.
+
+## لما الحد اليومي يخلص
+
+الـ Worker بيرد `503 {"error":"quota"}` (أو `429 {"error":"budget"}` لو الحد الكلي اللي عندنا)،
+والموقع بيقفل مسار الصوت لوحده لحد منتصف الليل UTC، وبيقول للمستخدم يكتب المصروف بنفسه
+مع زرار يفتح الفورم. الزرار مش بيقف ميت ولا مرة.
 
 ## النشر من لوحة كلاودفلير (من غير أي أدوات على الجهاز)
 
@@ -64,11 +79,14 @@ var STT_ENDPOINT = 'https://masareef-stt.<اسم-حسابك>.workers.dev/';
 ## اختبار سريع
 
 ```bash
+TOKEN=$(node -e "const c=require('crypto');const t=Date.now();const n=c.randomBytes(8).toString('hex');const s=c.createHmac('sha256','masareef-stt-2026-12').update(t+'.'+n).digest('hex');console.log(t+'.'+n+'.'+s)")
 curl -i -X POST 'https://masareef-stt.<account>.workers.dev/' \
   -H 'Origin: https://mostafahosny27995.github.io' \
+  -H "x-masareef-token: $TOKEN" \
   -H 'content-type: audio/webm' \
   --data-binary @clip.webm
 ```
 
 الرد المتوقع: `{"text":"صرفت 300 بنزين","bytes":12345}`.
-ولو جيت من أصل مش مسموح: `403 {"error":"origin-not-allowed"}`.
+ومن غير توكن: `401 {"error":"bad-token","reason":"missing"}`.
+ومن أصل مش مسموح: `403 {"error":"origin-not-allowed"}`.
