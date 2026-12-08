@@ -6,9 +6,9 @@
     --paper: #faf7f3;
     --paper-2: #f3ede6;
     --card: #ffffff;
-    --ink: #241c19;
-    --ink-2: rgba(36, 28, 25, 0.72);
-    --ink-3: rgba(36, 28, 25, 0.5);
+    --ink: #191310;
+    --ink-2: #453b35;
+    --ink-3: #6a5e57;
     --line: rgba(36, 28, 25, 0.1);
     --line-soft: rgba(36, 28, 25, 0.06);
     --cream: #f8f2ea;
@@ -412,7 +412,7 @@ bdi {
 
 .hero-label {
     font-size: 12.5px;
-    color: rgba(248, 242, 234, 0.62);
+    color: rgba(248, 242, 234, 0.78);
 }
 
 .hero-total {
@@ -428,7 +428,7 @@ bdi {
 .hero-cur {
     font-size: 15px;
     font-weight: 400;
-    color: rgba(248, 242, 234, 0.62);
+    color: rgba(248, 242, 234, 0.78);
     margin-inline-start: 7px;
     letter-spacing: 0;
 }
@@ -492,7 +492,7 @@ bdi {
 
 .stat-label {
     font-size: 11.5px;
-    color: rgba(248, 242, 234, 0.58);
+    color: rgba(248, 242, 234, 0.74);
     white-space: nowrap;
 }
 
@@ -518,7 +518,7 @@ bdi {
     margin-top: 14px;
     font-size: 12.5px;
     line-height: 1.6;
-    color: rgba(248, 242, 234, 0.66);
+    color: rgba(248, 242, 234, 0.8);
 }
 
 /* ---------------- income ---------------- */
@@ -582,7 +582,7 @@ bdi {
     padding: 6px 11px;
     border-radius: 999px;
     background: rgba(201, 162, 77, 0.16);
-    color: #8a6a20;
+    color: #6d5214;
     font-size: 12.5px;
     font-weight: 600;
     white-space: nowrap;
@@ -1187,7 +1187,7 @@ bdi {
 }
 
 .recur-state.is-soon {
-    color: #8a6a1f;
+    color: #6d5214;
     background: var(--gold-soft);
 }
 
@@ -1504,7 +1504,7 @@ bdi {
 }
 
 .bud-flag.is-warn {
-    color: #8a6a1f;
+    color: #6d5214;
     background: var(--gold-soft);
 }
 
