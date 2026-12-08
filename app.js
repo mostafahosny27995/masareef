@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v59';
+    var BUILD = 'v60';
 
     /* ---------------- helpers ---------------- */
 
@@ -2531,6 +2531,215 @@
     var MAX_MS = 20000;
     var APP_DOWNLOAD = './masareef-latest.apk';
 
+    /* ---------------- التعرف على الصوت على السيرفر ---------------- */
+    /* سيب اللينك فاضي لحد ما الـ Worker ينتشر. وهو فاضي، الموقع بيستخدم محرك المتصفح بس. */
+    var STT_ENDPOINT = '';
+    var STT_TIMEOUT_MS = 20000;
+    var STT_MAX_BYTES = 6 * 1024 * 1024;
+    var STT_LIMIT_MS = 20000;
+    var sttPreferred = false;    /* اتقرر نستخدم السيرفر في الجلسة دي */
+    var uploading = false;
+    var recorder = null;
+    var recChunks = [];
+    var recStream = null;
+    var recTimer = null;
+    var recArmed = false;        /* بنستنى إذن المايك قبل ما نسجل */
+
+    function sttAvailable() {
+        return !!STT_ENDPOINT &&
+            !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
+            typeof window.MediaRecorder === 'function';
+    }
+
+    /* كروم على أندرويد محرك التعرف اللي جواه معطوب على مستوى النظام، فبنبدأ بالسيرفر هناك */
+    function sttDefaultForThisDevice() {
+        var ua = navigator.userAgent || '';
+        return /Android/i.test(ua) && /Chrome\/|Chromium\//.test(ua);
+    }
+
+    /* تنظيف نص التحويل: أرقام عربية للاتينية، تشكيل وتطويل، وأرقام مكتوبة بفصحى */
+    function normalizeTranscript(text) {
+        var t = String(text || '');
+        t = t.replace(/[\u0640\u064B-\u0652\u0670]/g, '');
+        t = t.replace(/[\u200B-\u200F\u202A-\u202E]/g, '');
+        t = t.replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
+        t = t.replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); });
+        t = t.replace(/\u066B/g, '.').replace(/\u066C/g, '');
+        t = t.replace(/[،؛]/g, ' ');
+        var words = [
+            ['خمسمائة', '500'], ['خمسمائه', '500'], ['ثلاثمائة', '300'], ['ثلاثمائه', '300'],
+            ['أربعمائة', '400'], ['أربعمائه', '400'], ['ستمائة', '600'], ['ستمائه', '600'],
+            ['سبعمائة', '700'], ['سبعمائه', '700'], ['ثمانمائة', '800'], ['ثمانمائه', '800'],
+            ['تسعمائة', '900'], ['تسعمائه', '900'], ['مائتان', '200'], ['مئتان', '200'],
+            ['مائة', '100'], ['مئة', '100'],
+            ['ثلاثة آلاف', '3000'], ['خمسة آلاف', '5000'], ['عشرة آلاف', '10000'],
+            ['آلاف', 'الاف'], ['ألف', 'الف']
+        ];
+        for (var i = 0; i < words.length; i++) t = t.split(words[i][0]).join(words[i][1]);
+        return t.replace(/\s+/g, ' ').trim();
+    }
+
+    function stopRecorderStream() {
+        if (recTimer) {
+            clearTimeout(recTimer);
+            recTimer = null;
+        }
+        if (recStream) {
+            try {
+                recStream.getTracks().forEach(function (track) { track.stop(); });
+            } catch (error) { /* ignore */ }
+            recStream = null;
+        }
+    }
+
+    function recorderMime() {
+        var list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
+        if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return '';
+        for (var i = 0; i < list.length; i++) {
+            if (window.MediaRecorder.isTypeSupported(list[i])) return list[i];
+        }
+        return '';
+    }
+
+    function recorderFailed() {
+        stopRecorderStream();
+        recorder = null;
+        recArmed = false;
+        starting = false;
+        setListening(false);
+        setMicNote('');
+        voiceError('مش قادر أبدأ التسجيل على المتصفح ده. جرّب تكتب المصروف بنفسك تحت.', { code: 'recorder-failed' });
+    }
+
+    function startRecorder() {
+        clearVoiceError();
+        stopReason = '';
+        micIssue = null;
+        recArmed = true;
+        starting = true;
+        setListening(true);
+        $('voiceLiveText').textContent = 'بسمعك… قول المصروف.';
+        setMicNote('الصوت بيتبعت للسيرفر يحوّله نص، ومش بيتخزن هناك.');
+
+        var devices = navigator.mediaDevices;
+        devices.getUserMedia({ audio: true }).then(function (stream) {
+            if (!recArmed) {
+                try {
+                    stream.getTracks().forEach(function (track) { track.stop(); });
+                } catch (error) { /* ignore */ }
+                return;
+            }
+            recStream = stream;
+            var mime = recorderMime();
+            try {
+                recorder = mime ? new window.MediaRecorder(stream, { mimeType: mime }) : new window.MediaRecorder(stream);
+            } catch (error) {
+                recorderFailed();
+                return;
+            }
+            recChunks = [];
+            recorder.ondataavailable = function (event) {
+                if (event && event.data && event.data.size) recChunks.push(event.data);
+            };
+            recorder.onstop = function () {
+                var type = (recorder && recorder.mimeType) || (recChunks[0] && recChunks[0].type) || 'audio/webm';
+                var blob = new Blob(recChunks, { type: type });
+                recChunks = [];
+                stopRecorderStream();
+                recorder = null;
+                recArmed = false;
+                sendAudio(blob);
+            };
+            try {
+                recorder.start();
+            } catch (error) {
+                recorderFailed();
+                return;
+            }
+            recArmed = false;
+            starting = false;
+            setListening(true);
+            armSilence(NO_SPEECH_MS);
+            armMax();
+            recTimer = setTimeout(function () {
+                recTimer = null;
+                stopVoice('max');
+            }, STT_LIMIT_MS);
+        }).catch(function (error) {
+            recArmed = false;
+            starting = false;
+            setListening(false);
+            setMicNote('');
+            var info = micErrorInfo(error);
+            voiceError(info.text, { code: info.code, app: info.app });
+        });
+    }
+
+    function sendAudio(blob) {
+        if (!blob || !blob.size) {
+            uploading = false;
+            setListening(false);
+            voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', { code: 'recorder-empty' });
+            return;
+        }
+        if (blob.size > STT_MAX_BYTES) {
+            uploading = false;
+            setListening(false);
+            voiceError('التسجيل طويل أوي. جرّب تسجل جملة أقصر.', { code: 'recorder-too-big' });
+            return;
+        }
+        uploading = true;
+        setStopping('tap');
+        $('voiceLiveText').textContent = 'ببعت الصوت… بستنى النص.';
+        $('voiceHint').textContent = 'ثانية واحدة…';
+        var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+        var timer = setTimeout(function () {
+            if (controller) {
+                try {
+                    controller.abort();
+                } catch (error) { /* ignore */ }
+            }
+        }, STT_TIMEOUT_MS);
+
+        fetch(STT_ENDPOINT, {
+            method: 'POST',
+            headers: { 'content-type': blob.type || 'application/octet-stream' },
+            body: blob,
+            signal: controller ? controller.signal : undefined
+        }).then(function (response) {
+            return response.json().then(function (data) {
+                return { status: response.status, ok: response.ok, data: data || {} };
+            }, function () {
+                return { status: response.status, ok: response.ok, data: {} };
+            });
+        }).then(function (result) {
+            clearTimeout(timer);
+            uploading = false;
+            setListening(false);
+            setMicNote('');
+            if (!result.ok) {
+                sttPreferred = false;
+                voiceError('السيرفر مش قادر يحوّل الصوت دلوقتي. جرّب تاني بعد لحظة، أو اكتب المصروف بنفسك تحت.', { code: 'stt-' + result.status });
+                return;
+            }
+            var text = normalizeTranscript(result.data.text || '');
+            if (!text) {
+                voiceError('السيرفر مسمعش كلام في التسجيل. قرّب من المايك وجرب تاني.', { code: 'stt-empty' });
+                return;
+            }
+            sttPreferred = true;
+            handleTranscript(text);
+        }).catch(function (error) {
+            clearTimeout(timer);
+            uploading = false;
+            setListening(false);
+            setMicNote('');
+            sttPreferred = false;
+            var code = (error && error.name === 'AbortError') ? 'stt-timeout' : 'stt-network';
+            voiceError('مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني، أو اكتب المصروف بنفسك تحت.', { code: code });
+        });
+    }
+
     function voiceError(message, options) {
         options = options || {};
         var box = $('voiceError');
@@ -2717,6 +2926,21 @@
         if (reason === 'tap') userStopped = true;
         clearVoiceTimers();
         setStopping(reason);
+        if (recArmed) {
+            /* لسه بنستنى إذن المايك: بنلغي الطلب بدل ما نسجل */
+            recArmed = false;
+            stopRecorderStream();
+            resetAttemptState();
+            setListening(false);
+            setMicNote('');
+            return;
+        }
+        if (recorder) {
+            try {
+                recorder.stop();
+            } catch (error) { /* ignore */ }
+            return;
+        }
         try {
             recognition.stop();
         } catch (error) {
@@ -2827,12 +3051,24 @@
             voiceError('الإدخال بالصوت محتاج الموقع يفتح على https. افتح اللينك المباشر للموقع وجرب تاني، أو اكتب المصروف بنفسك.', { code: 'insecure-context' });
             return;
         }
+        if (uploading) return;
+
+        /* محرك المتصفح هو الطريق السريع، والسيرفر بيشتغل لما المحرك مش نافع */
+        if (sttAvailable() && (sttPreferred || !SpeechRecognition || sttDefaultForThisDevice())) {
+            startRecorder();
+            return;
+        }
+
         if (!SpeechRecognition) {
             voiceError('المتصفح ده مش بيدعم الإدخال بالصوت. جرّب Chrome على أندرويد، أو استخدم التطبيق، أو اكتب المصروف بنفسك تحت.', { code: 'unsupported', app: true });
             return;
         }
 
         if (platformInfo.webview) {
+            if (sttAvailable()) {
+                startRecorder();
+                return;
+            }
             voiceError('الإدخال بالصوت على الآيفون بيشتغل في Safari بس. انت فاتح اللينك من جوه تطبيق تاني، فالتعرف على الصوت مش هيشتغل هنا. اضغط على النقط اللي فوق واختار «فتح في Safari»، أو اكتب المصروف بنفسك تحت.', { code: 'ios-needs-safari' });
             return;
         }
@@ -3040,6 +3276,10 @@
             if (!text) {
                 if (micIssue) {
                     voiceError(micIssue.text, { code: micIssue.code, app: micIssue.app });
+                } else if (sttAvailable()) {
+                    /* المحرك رجع من غير كلام: بنحول المرة الجاية للسيرفر بدل ما نلف في نفس الدايرة */
+                    sttPreferred = true;
+                    voiceError('محرك الصوت في المتصفح مردّش أي كلام. دوس على المايك تاني، وهسجّل الصوت وأحوّله لنص.', { code: reason === 'max' ? 'max-duration' : (reason === 'silence' ? 'silence' : 'ended-no-result') });
                 } else if (reason === 'silence' || reason === 'max') {
                     voiceError('التسجيل وقف من غير ما يسمع كلام. قرّب من المايك وقول المصروف، أو جرّب الصوت من التطبيق.', { code: reason === 'max' ? 'max-duration' : 'silence', app: true });
                 } else if (wasStopped) {

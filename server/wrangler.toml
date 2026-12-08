@@ -1,0 +1,7 @@
+name = "masareef-stt"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# مفتاح Workers AI مش محتاج توكن: الربط (binding) هو اللي بيصادق.
+[ai]
+binding = "AI"
