@@ -2236,56 +2236,7 @@ bdi {
 
 /* ---------------- تواصل مع المطور ---------------- */
 
-.contact-number {
-    display: block;
-    margin-top: 14px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--paper);
-    color: var(--ink);
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-    text-decoration: none;
-    transition: border-color 150ms var(--ease), background 150ms var(--ease);
-}
-
-.contact-number:hover {
-    border-color: var(--gold-deep);
-    background: var(--paper-2);
-}
-
-.contact-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 12px;
-}
-
-.contact-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 46px;
-    font-size: 14.5px;
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.contact-btn-wa {
-    color: var(--ink);
-    border-color: rgba(201, 162, 77, 0.55);
-    background: var(--gold-soft);
-}
-
-.contact-btn-wa:hover {
-    background: rgba(233, 200, 119, 0.28);
-}
-
-.contact-link {
+.contact-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2296,17 +2247,48 @@ bdi {
     border-radius: 14px;
     background: #fff;
     color: var(--ink);
-    font-size: 15px;
-    font-weight: 600;
     text-decoration: none;
     transition: border-color 150ms var(--ease), background 150ms var(--ease);
 }
 
-.contact-link svg {
+.contact-row:first-of-type {
+    margin-top: 14px;
+}
+
+.contact-row-label {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.contact-row-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.contact-row-value {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.contact-row svg {
+    flex: none;
     color: var(--gold-deep);
 }
 
-.contact-link:hover {
+.contact-row:hover {
     border-color: var(--gold-deep);
     background: var(--paper-2);
+}
+
+.copyright {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--ink-3);
+    line-height: 1.7;
+    text-align: center;
 }
