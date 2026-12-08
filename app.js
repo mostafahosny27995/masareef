@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v62';
+    var BUILD = 'v64';
 
     /* ---------------- helpers ---------------- */
 
@@ -2546,7 +2546,9 @@
     var recStream = null;
     var recTimer = null;
     var recArmed = false;        /* بنستنى إذن المايك قبل ما نسجل */
-    var sttBlockedUntil = 0;     /* خدمة الصوت مش متاحة لحد الوقت ده */
+    var sttBlockedUntil = 0;
+    var sttStage = '';
+    var recStartedAt = 0;          /* آخر مرحلة وصلها الطلب، بتظهر في سطر الخطأ */     /* خدمة الصوت مش متاحة لحد الوقت ده */
 
     function sttAvailable() {
         return !!STT_ENDPOINT &&
@@ -2685,6 +2687,7 @@
                 return;
             }
             recChunks = [];
+            recStartedAt = Date.now();
             recorder.ondataavailable = function (event) {
                 if (event && event.data && event.data.size) recChunks.push(event.data);
             };
@@ -2698,7 +2701,8 @@
                 sendAudio(blob);
             };
             try {
-                recorder.start();
+                /* timeslice: بناخد بيانات كل نص ثانية، فلو التسجيل اتقطع ما نضيعش كله */
+                recorder.start(500);
             } catch (error) {
                 recorderFailed();
                 return;
@@ -2706,7 +2710,6 @@
             recArmed = false;
             starting = false;
             setListening(true);
-            armSilence(NO_SPEECH_MS);
             armMax();
             recTimer = setTimeout(function () {
                 recTimer = null;
@@ -2722,23 +2725,7 @@
         });
     }
 
-    function sendAudio(blob) {
-        if (!blob || !blob.size) {
-            uploading = false;
-            setListening(false);
-            voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', { code: 'recorder-empty' });
-            return;
-        }
-        if (blob.size > STT_MAX_BYTES) {
-            uploading = false;
-            setListening(false);
-            voiceError('التسجيل طويل أوي. جرّب تسجل جملة أقصر.', { code: 'recorder-too-big' });
-            return;
-        }
-        uploading = true;
-        setStopping('tap');
-        $('voiceLiveText').textContent = 'ببعت الصوت… بستنى النص.';
-        $('voiceHint').textContent = 'ثانية واحدة…';
+    function sttAbort(ms) {
         var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
         var timer = setTimeout(function () {
             if (controller) {
@@ -2746,65 +2733,154 @@
                     controller.abort();
                 } catch (error) { /* ignore */ }
             }
-        }, STT_TIMEOUT_MS);
+        }, ms);
+        return { signal: controller ? controller.signal : undefined, clear: function () { clearTimeout(timer); } };
+    }
 
-        sttToken().then(function (token) {
-            var headers = { 'content-type': blob.type || 'application/octet-stream' };
-            if (token) headers['x-masareef-token'] = token;
+    /* طلب خفيف قبل أي رفع: بيفرّق بين مشكلة شبكة أو CORS وبين مشكلة الرفع نفسه */
+    function sttProbe() {
+        var started = Date.now();
+        var guard = sttAbort(4000);
+        return fetch(STT_ENDPOINT + '?probe=1', { method: 'GET', cache: 'no-store', signal: guard.signal })
+            .then(function (response) {
+                guard.clear();
+                sttStage += ' probe:' + response.status + '/' + (Date.now() - started);
+                return true;
+            })
+            .catch(function (error) {
+                guard.clear();
+                sttStage += ' probe:' + ((error && error.name === 'AbortError') ? 'timeout' : 'fail') + '/' + (Date.now() - started);
+                return false;
+            });
+    }
+
+    function postAudio(blob, attempt) {
+        return sttToken().then(function (token) {
+            var headers = { 'content-type': blob.type || 'audio/webm' };
+            if (token) {
+                headers['x-masareef-token'] = token;
+            } else {
+                sttStage += ' token:none';
+            }
+            var started = Date.now();
+            var guard = sttAbort(STT_TIMEOUT_MS);
             return fetch(STT_ENDPOINT, {
                 method: 'POST',
                 headers: headers,
                 body: blob,
-                signal: controller ? controller.signal : undefined
+                signal: guard.signal
+            }).then(function (response) {
+                guard.clear();
+                sttStage += ' post' + attempt + ':' + response.status + '/' + (Date.now() - started);
+                return response.json().then(function (data) {
+                    return { status: response.status, ok: response.ok, data: data || {} };
+                }, function () {
+                    return { status: response.status, ok: response.ok, data: {} };
+                });
+            }).catch(function (error) {
+                guard.clear();
+                sttStage += ' post' + attempt + ':' + ((error && error.name === 'AbortError') ? 'timeout' : 'fail') + '/' + (Date.now() - started);
+                throw error;
             });
-        }).then(function (response) {
-            return response.json().then(function (data) {
-                return { status: response.status, ok: response.ok, data: data || {} };
-            }, function () {
-                return { status: response.status, ok: response.ok, data: {} };
+        });
+    }
+
+    function sendAudio(blob) {
+        if (!blob || !blob.size) {
+            uploading = false;
+            setListening(false);
+            voiceError('ماسمعتش حاجة. دوس على المايك تاني وقول المصروف.', { code: 'recorder-empty', transcript: '' });
+            return;
+        }
+        var recordedMs = recStartedAt ? (Date.now() - recStartedAt) : 0;
+        recStartedAt = 0;
+        if (recordedMs && recordedMs < 700) {
+            uploading = false;
+            setListening(false);
+            voiceError('التسجيل قصير أوي. دوس على المايك وقول المصروف كامل.', { code: 'recorder-too-short', transcript: '' });
+            return;
+        }
+        if (blob.size > STT_MAX_BYTES) {
+            uploading = false;
+            setListening(false);
+            voiceError('التسجيل طويل أوي. جرّب تسجل جملة أقصر.', { code: 'recorder-too-big', transcript: '' });
+            return;
+        }
+        uploading = true;
+        sttStage = '';
+        setStopping('tap');
+        $('voiceLiveText').textContent = 'ببعت الصوت… بستنى النص.';
+        $('voiceHint').textContent = 'ثانية واحدة…';
+
+        sttProbe().then(function (probeOk) {
+            if (!probeOk) return null;
+            /* محاولة تانية أوتوماتيك: النت على الموبايل بيقطع الطلب الأول كتير */
+            return postAudio(blob, 1).catch(function () {
+                return postAudio(blob, 2);
             });
         }).then(function (result) {
-            clearTimeout(timer);
+            if (!result || result.ok || result.status < 500) return result;
+            /* خطأ من السيرفر: محاولة أخيرة قبل ما نقول له إنها فشلت */
+            return postAudio(blob, 3).catch(function () { return result; });
+        }).then(function (result) {
+            if (!result) {
+                uploading = false;
+                setListening(false);
+                setMicNote('');
+                voiceError('مش قادر أوصل لخدمة الصوت من الشبكة دي. اكتب المصروف بنفسك تحت، وجرب الصوت تاني لما النت يظبط.', { code: 'stt-probe-fail · ' + sttStage, transcript: '' });
+                return;
+            }
             uploading = false;
             setListening(false);
             setMicNote('');
             if (!result.ok) {
                 sttPreferred = false;
                 var errCode = (result.data && result.data.error) || '';
+                var detail = (result.data && result.data.detail) ? String(result.data.detail).slice(0, 90) : '';
+                var codeSuffix = ' · ' + sttStage + (detail ? ' · ' + detail : '');
+                if (errCode === 'unreadable-audio' || /decode/i.test(detail)) {
+                    voiceError('التسجيل مش مقروء. سجّل تاني وخلّي المايك قريب منك.', { code: 'stt-unreadable · ' + sttStage + (detail ? ' · ' + detail : ''), transcript: '' });
+                    return;
+                }
                 if (errCode === 'quota' || errCode === 'budget' || errCode === 'rate-limited') {
-                    /* الحد اليومي خلص أو الـ IP وصل حده: بنقفل الخدمة لحد منتصف الليل UTC */
                     blockStt(msToUtcMidnight());
-                    sttUnavailable('stt-' + errCode);
+                    sttUnavailable('stt-' + errCode + codeSuffix);
                     return;
                 }
                 if (errCode === 'capacity') {
                     blockStt(2 * 60 * 1000);
-                    sttUnavailable('stt-capacity', 'خدمة الصوت مشغولة دلوقتي. اكتب المصروف بنفسك تحت، وجرب الصوت تاني بعد شوية.');
+                    sttUnavailable('stt-capacity' + codeSuffix, 'خدمة الصوت مشغولة دلوقتي. اكتب المصروف بنفسك تحت، وجرب الصوت تاني بعد شوية.');
                     return;
                 }
                 if (result.status === 401 || result.status === 403) {
-                    sttUnavailable('stt-' + result.status, 'خدمة الصوت رفضت الطلب. اكتب المصروف بنفسك تحت.');
+                    sttUnavailable('stt-' + result.status + codeSuffix, 'خدمة الصوت رفضت الطلب. اكتب المصروف بنفسك تحت.');
                     return;
                 }
-                voiceError('السيرفر مش قادر يحوّل الصوت دلوقتي. جرّب تاني بعد لحظة، أو اكتب المصروف بنفسك تحت.', { code: 'stt-' + result.status, transcript: '' });
+                voiceError('السيرفر مش قادر يحوّل الصوت دلوقتي. جرّب تبع التسجيل تاني، أو اكتب المصروف بنفسك تحت.', {
+                    code: 'stt-' + result.status + codeSuffix,
+                    transcript: '',
+                    retry: function () { sendAudio(blob); }
+                });
                 return;
             }
             sttBlockedUntil = 0;
             var text = normalizeTranscript(result.data.text || '');
             if (!text) {
-                voiceError('السيرفر مسمعش كلام في التسجيل. قرّب من المايك وجرب تاني.', { code: 'stt-empty' });
+                voiceError('السيرفر مسمعش كلام في التسجيل. قرّب من المايك وجرب تاني.', { code: 'stt-empty · ' + sttStage, retry: function () { sendAudio(blob); } });
                 return;
             }
             sttPreferred = true;
             handleTranscript(text);
-        }).catch(function (error) {
-            clearTimeout(timer);
+        }).catch(function () {
             uploading = false;
             setListening(false);
             setMicNote('');
             sttPreferred = false;
-            var code = (error && error.name === 'AbortError') ? 'stt-timeout' : 'stt-network';
-            voiceError('مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني، أو اكتب المصروف بنفسك تحت.', { code: code });
+            voiceError('مش قادر أبعت التسجيل للسيرفر. اتأكد من النت وجرب تاني.', {
+                code: 'stt-upload-fail · ' + sttStage,
+                transcript: '',
+                retry: function () { sendAudio(blob); }
+            });
         });
     }
 
@@ -2825,6 +2901,17 @@
                 box.hidden = true;
             });
             box.appendChild(link);
+        }
+        if (options.retry) {
+            var again = document.createElement('button');
+            again.type = 'button';
+            again.className = 'link-btn';
+            again.textContent = 'جرّب تبع التسجيل تاني';
+            again.addEventListener('click', function () {
+                box.hidden = true;
+                options.retry();
+            });
+            box.appendChild(again);
         }
         if (options.app) {
             var appLink = document.createElement('button');
@@ -3004,9 +3091,21 @@
             return;
         }
         if (recorder) {
+            var stalled = recorder;
             try {
                 recorder.stop();
             } catch (error) { /* ignore */ }
+            /* لو التسجيل ما خلصش في 6 ثواني، بنقول له بدل ما يقف مستني */
+            recTimer = setTimeout(function () {
+                recTimer = null;
+                if (!uploading && recorder === stalled) {
+                    recorder = null;
+                    recArmed = false;
+                    stopRecorderStream();
+                    setListening(false);
+                    voiceError('التسجيل ما خلصش. جرب تاني أو اكتب المصروف بنفسك تحت.', { code: 'stt-recorder-stalled', transcript: '' });
+                }
+            }, 6000);
             return;
         }
         try {
