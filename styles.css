@@ -2233,3 +2233,54 @@ bdi {
         font-size: 13px;
     }
 }
+
+/* ---------------- تواصل مع المطور ---------------- */
+
+.contact-number {
+    display: block;
+    margin-top: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    text-decoration: none;
+    transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.contact-number:hover {
+    border-color: var(--gold-deep);
+    background: var(--paper-2);
+}
+
+.contact-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.contact-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    font-size: 14.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.contact-btn-wa {
+    color: var(--ink);
+    border-color: rgba(201, 162, 77, 0.55);
+    background: var(--gold-soft);
+}
+
+.contact-btn-wa:hover {
+    background: rgba(233, 200, 119, 0.28);
+}

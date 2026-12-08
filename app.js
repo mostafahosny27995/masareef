@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v49';
+    var BUILD = 'v50';
 
     /* ---------------- helpers ---------------- */
 
@@ -70,6 +70,7 @@
         'recur-card': '<path d="M16.5 2.5l3.5 3.5-3.5 3.5"/><path d="M3.5 11V9.5a3.5 3.5 0 0 1 3.5-3.5h12.5"/><path d="M7.5 21.5L4 18l3.5-3.5"/><path d="M20.5 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4.5"/>',
         'tg-card': '<path d="M21.5 2.5L10.8 13.2"/><path d="M21.5 2.5l-6.8 19-3.9-8.3L2.5 9.3l19-6.8z"/>',
         'backup-card': '<path d="M20.5 15.5v3.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-3.5"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M12 15V2.5"/>',
+        'contact-card': '<path d="M6.5 3.5h3l1.4 3.8-1.9 1.4a11.5 11.5 0 0 0 5.3 5.3l1.4-1.9 3.8 1.4v3a2 2 0 0 1-2.1 2A15.9 15.9 0 0 1 4.5 5.6a2 2 0 0 1 2-2.1z"/>',
     };
 
     function injectCardIcons() {
