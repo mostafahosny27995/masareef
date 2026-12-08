@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v41';
+    var BUILD = 'v42';
 
     /* ---------------- helpers ---------------- */
 
@@ -1438,6 +1438,12 @@
         if (btn) {
             btn.addEventListener('click', function () {
                 exportBackup();
+            });
+        }
+        var excel = $('reminderExcel');
+        if (excel) {
+            excel.addEventListener('click', function () {
+                exportXlsx();
             });
         }
         var close = $('reminderDismiss');
