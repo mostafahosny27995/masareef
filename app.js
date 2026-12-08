@@ -15,7 +15,7 @@
     var BUDGET_KEY = 'masareef.budgets';
     var RECUR_KEY = 'masareef.recurring';
     var BACKUP_REMIND_DAYS = 30;
-    var BUILD = 'v28';
+    var BUILD = 'v29';
 
     /* ---------------- helpers ---------------- */
 
@@ -856,6 +856,127 @@
         });
     }
 
+    /* ---------------- خلاصة الشهر ---------------- */
+
+    function esc(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function reviewLines() {
+        var items = monthItems();
+        if (!items.length) return null;
+
+        var total = 0;
+        var biggest = null;
+        var bills = 0;
+        var unpaid = 0;
+        var unpaidTotal = 0;
+        var cats = {};
+
+        items.forEach(function (item) {
+            var amount = Number(item.amount) || 0;
+            total += amount;
+            if (!biggest || amount > (Number(biggest.amount) || 0)) biggest = item;
+            if (item.fixed) {
+                bills++;
+                if (!item.paid) {
+                    unpaid++;
+                    unpaidTotal += amount;
+                }
+            }
+            var key = item.cat || 'other';
+            cats[key] = (cats[key] || 0) + amount;
+        });
+
+        var income = Number(store.income[view.month]) || 0;
+        var lines = [];
+
+        /* 1) الإجمالي */
+        lines.push(income > 0
+            ? 'صرفت <b>' + fmt(round2(total)) + ' ج.م</b> من دخل <b>' + fmt(income) + ' ج.م</b>، وفاضلك <b>' + fmt(round2(income - total)) + ' ج.م</b>.'
+            : 'صرفت <b>' + fmt(round2(total)) + ' ج.م</b> على <b>' + items.length + '</b>' + (items.length === 1 ? ' حركة' : ' حركات') + ' الشهر ده.');
+
+        /* 2) أكبر تصنيف */
+        var topKey = null;
+        Object.keys(cats).forEach(function (key) {
+            if (topKey === null || cats[key] > cats[topKey]) topKey = key;
+        });
+        if (topKey) {
+            var share = total > 0 ? Math.round((cats[topKey] / total) * 100) : 0;
+            lines.push('أكتر حاجة روحت فيها: <b>' + catMeta(topKey).label + '</b> بـ <b>' + fmt(round2(cats[topKey])) + ' ج.م</b> (' + share + '% من اللي صرفته).');
+        }
+
+        /* 3) أكبر مصروف واحد */
+        if (biggest) {
+            lines.push('أكبر مصروف واحد: <b>' + esc(biggest.name) + '</b> بـ <b>' + fmt(round2(Number(biggest.amount) || 0)) + ' ج.م</b> يوم ' + dayLabel(biggest.day) + '.');
+        }
+
+        /* 4) أكتر حاجة اتغيرت عن الشهر اللي فات */
+        var prevKey = shiftMonth(view.month, -1);
+        var prevCats = monthCatTotals(prevKey);
+        var prevAny = monthTotalOf(prevKey) > 0;
+        if (!prevAny) {
+            lines.push('مفيش شهر سابق فيه مصاريف، فمفيش مقارنة بالشهر اللي فات.');
+        } else {
+            var keys = Object.keys(cats);
+            Object.keys(prevCats).forEach(function (key) {
+                if (keys.indexOf(key) === -1) keys.push(key);
+            });
+            var best = null;
+            keys.forEach(function (key) {
+                var delta = (cats[key] || 0) - (prevCats[key] || 0);
+                if (!best || Math.abs(delta) > Math.abs(best.delta)) best = { key: key, delta: round2(delta) };
+            });
+            if (best && Math.abs(best.delta) >= 1) {
+                lines.push(best.delta > 0
+                    ? 'أكتر حاجة زادت عن الشهر اللي فات: <b>' + catMeta(best.key).label + '</b> بـ <b>+' + fmt(Math.abs(best.delta)) + ' ج.م</b>.'
+                    : 'أكتر حاجة قلّت عن الشهر اللي فات: <b>' + catMeta(best.key).label + '</b> بـ <b>−' + fmt(Math.abs(best.delta)) + ' ج.م</b>.');
+            } else {
+                lines.push('مصاريفك زي الشهر اللي فات تقريباً، مفيش تصنيف اتغير كتير.');
+            }
+        }
+
+        /* 5) الفواتير */
+        if (!bills) {
+            lines.push('مفيش فواتير أو اشتراكات متسجلة الشهر ده.');
+        } else if (unpaid === 1) {
+            lines.push('عندك فاتورة واحدة لسه ما اتدفعتش، بـ <b>' + fmt(round2(unpaidTotal)) + ' ج.م</b>.');
+        } else if (unpaid === 2) {
+            lines.push('عندك فاتورتين لسه ما اتدفعوش، بإجمالي <b>' + fmt(round2(unpaidTotal)) + ' ج.م</b>.');
+        } else if (unpaid) {
+            lines.push('عندك <b>' + unpaid + '</b> فواتير لسه ما اتدفعوش، بإجمالي <b>' + fmt(round2(unpaidTotal)) + ' ج.م</b>.');
+        } else {
+            lines.push('كل الفواتير والاشتراكات (<b>' + bills + '</b>) متدفعة. تمام.');
+        }
+
+        return lines;
+    }
+
+    function renderReview() {
+        var list = $('reviewList');
+        var empty = $('reviewEmpty');
+        if (!list) return;
+        list.textContent = '';
+
+        var lines = reviewLines();
+        if (!lines) {
+            if (empty) empty.hidden = false;
+            return;
+        }
+        if (empty) empty.hidden = true;
+
+        lines.forEach(function (html) {
+            var item = document.createElement('li');
+            item.className = 'review-item';
+            item.innerHTML = html;
+            list.appendChild(item);
+        });
+    }
+
     /* ---------------- الالتزامات الشهرية ---------------- */
 
     function recurStatus(row) {
@@ -1103,6 +1224,7 @@
         renderBudgets();
         renderRecurring();
         renderCompare();
+        renderReview();
         renderChips();
     }
 
