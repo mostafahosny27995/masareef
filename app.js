@@ -1826,7 +1826,20 @@
         };
 
         clearServiceWorker().then(clearCaches).then(function () {
-            return Promise.all(files.map(function (path) {
+            /* نجيب صفحة HTML جديدة بمسار مختلف (مش من كاش المتصفح)، ونشوف هي بتطلب أنهي ملفات */
+            return fetch('./index.html?r=' + Date.now(), { cache: 'reload' }).then(function (res) {
+                return res ? res.text() : '';
+            }).catch(function () { return ''; });
+        }).then(function (html) {
+            var stamp = Date.now();
+            var assets = [];
+            var re = /(?:src|href)="\.\/([^"?#]+\.(?:js|css))(?:\?[^"]*)?"/g;
+            var match;
+            while ((match = re.exec(html || '')) !== null) {
+                assets.push('./' + match[1] + '?r=' + stamp);
+            }
+            var list = assets.length ? assets : files.map(function (path) { return path + '?r=' + stamp; });
+            return Promise.all(list.map(function (path) {
                 return fetch(path, { cache: 'reload' }).catch(function () { return null; });
             }));
         }).then(function () {
