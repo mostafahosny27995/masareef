@@ -2284,3 +2284,29 @@ bdi {
 .contact-btn-wa:hover {
     background: rgba(233, 200, 119, 0.28);
 }
+
+.contact-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+
+.contact-link svg {
+    color: var(--gold-deep);
+}
+
+.contact-link:hover {
+    border-color: var(--gold-deep);
+    background: var(--paper-2);
+}
